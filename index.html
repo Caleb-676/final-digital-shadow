@@ -1,0 +1,2157 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>產線雲端 Digital Shadow 與基準績效診斷看板</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e32',
+              900: '#0f172a',
+              950: '#090d16',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #090d16;
+      color: #e2e8f0;
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+    }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.72), rgba(15, 23, 42, 0.88));
+      border: 1px solid rgba(71, 85, 105, 0.45);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(10px);
+    }
+    .flow-arrow {
+      position: relative;
+      height: 3px;
+      background: linear-gradient(90deg, #06b6d4, #3b82f6);
+      border-radius: 999px;
+    }
+    .flow-arrow::after {
+      content: '';
+      position: absolute;
+      right: -2px;
+      top: -4px;
+      border-top: 5.5px solid transparent;
+      border-bottom: 5.5px solid transparent;
+      border-left: 8px solid #3b82f6;
+    }
+    @keyframes pulse-border {
+      0%, 100% { border-color: rgba(244, 63, 94, 0.85); box-shadow: 0 0 15px rgba(244, 63, 94, 0.25); }
+      50% { border-color: rgba(244, 63, 94, 0.35); box-shadow: 0 0 4px rgba(244, 63, 94, 0.05); }
+    }
+    .bottleneck-pulse {
+      animation: pulse-border 2.4s infinite ease-in-out;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Cloud Loading Overlay -->
+  <div id="cloudLoadingOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-card rounded-2xl px-6 py-5 border border-cyan-500/40 flex items-center gap-3.5 shadow-2xl">
+      <svg class="animate-spin h-6 w-6 text-cyan-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+      </svg>
+      <div>
+        <div class="text-sm font-bold text-white">正在連線至 Supabase 雲端資料庫...</div>
+        <div id="cloudLoadingStep" class="text-xs font-mono text-cyan-300 mt-0.5">讀取 event / station_wip / station_flow / production_run / wip_timeline</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JSON Upload / Paste Modal (Offline Backup & Custom Override) -->
+  <div id="jsonModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="glass-card w-full max-w-2xl rounded-2xl p-6 border border-slate-700">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-4 mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          </div>
+          <h3 class="text-lg font-bold text-white">本機 JSON 匯入 / 雲端連線設定</h3>
+        </div>
+        <button onclick="closeJsonModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="space-y-4">
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
+          <div class="text-xs font-semibold text-cyan-300">Supabase REST API 雲端連線設定</div>
+          <div class="grid grid-cols-1 gap-2">
+            <input type="text" id="cfgSupabaseUrl" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 font-mono text-xs text-slate-200 focus:outline-none focus:border-cyan-500" />
+            <input type="text" id="cfgSupabaseKey" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 font-mono text-xs text-slate-200 focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div class="flex justify-end">
+            <button onclick="saveConfigAndSync()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 transition cursor-pointer">
+              套用設定並重新連線雲端
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">或選擇本機備份 JSON 檔案（G01_ALL.json / relay_db.json）</label>
+          <input type="file" id="jsonFileInput" accept=".json,application/json" onchange="handleFileUpload(event)"
+            class="block w-full text-sm text-slate-300 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-cyan-500/20 file:text-cyan-300 hover:file:bg-cyan-500/30 bg-slate-900/80 border border-slate-700 rounded-xl cursor-pointer p-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">或直接貼上 JSON 內容</label>
+          <textarea id="jsonTextarea" rows="5" placeholder='貼上 v3.0 或 v2.0 JSON 結構...'
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 font-mono text-xs text-slate-200 focus:outline-none focus:border-cyan-500"></textarea>
+        </div>
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+          <button onclick="closeJsonModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white transition">取消</button>
+          <button onclick="applyPastedJson()" class="px-5 py-2 rounded-xl text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-lg shadow-cyan-500/25 transition cursor-pointer">
+            解析本機 JSON
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Header & Cloud Control Bar -->
+  <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 id="dashboardTitle" class="text-lg sm:text-xl font-bold tracking-tight text-white">雲端產線 Digital Shadow 與基準績效診斷看板</h1>
+              <span id="cloudStatusBadge" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                Supabase 雲端已連線
+              </span>
+              <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.0 Live</span>
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5">即時串接 Supabase 五張資料表 (ST01 → ST02 → ST03) ‧ 時間加權 WIP ‧ Little's Law 與跨組基準診斷</p>
+          </div>
+        </div>
+
+        <!-- Cloud Group Selector & Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Cloud Group Selector -->
+          <div class="flex items-center gap-1.5 bg-slate-900 border border-cyan-500/40 rounded-xl px-2.5 py-1">
+            <span class="text-xs text-slate-400">雲端組別:</span>
+            <select id="cloudGroupSelector" onchange="onSelectCloudGroup()" class="bg-transparent font-mono text-xs font-bold text-cyan-300 focus:outline-none cursor-pointer pr-1">
+              <option value="G01" class="bg-slate-900">載入中...</option>
+            </select>
+          </div>
+
+          <div class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700/80 text-xs flex items-center gap-1.5">
+            <span class="text-slate-400">最後更新:</span>
+            <span id="metaExportedAt" class="font-mono text-slate-200">-</span>
+          </div>
+
+          <div class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="metaStatus" class="font-mono font-semibold text-emerald-300">CLOSED</span>
+          </div>
+
+          <!-- Refresh Cloud Button -->
+          <button onclick="syncFromSupabase()" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="從 Supabase 重新抓取最新資料">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            雲端同步
+          </button>
+
+          <!-- Download JSON Snapshot Button -->
+          <button onclick="downloadCurrentJson()" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="下載目前組別 v3.0 JSON 檔案">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            匯出 JSON
+          </button>
+
+          <!-- Settings / Local File Button -->
+          <button onclick="openJsonModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="連線設定或本機匯入">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            設定/匯入
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Dashboard Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+
+    <!-- 模組一：Digital Shadow 即時狀態與產線拓撲看板 -->
+    <section class="space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-6 rounded-full bg-cyan-400"></span>
+          <h2 class="text-lg font-bold text-white">模組一、 Digital Shadow 即時狀態與產線拓撲看板（Live Status & Line Topology）</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="topologySourceBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/35">
+            拓撲狀態載入中...
+          </span>
+        </div>
+      </div>
+
+      <!-- GROUP_MODE System Configuration Decoding Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="glass-card rounded-2xl p-4 border border-cyan-500/30 flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono text-[10px] font-bold">TA2 GROUP_MODE</span>
+              <span class="text-xs text-slate-400">實驗測試模式編碼</span>
+            </div>
+            <div class="mt-1.5 flex items-baseline gap-2">
+              <span class="text-xs font-mono text-slate-400">input_wip =</span>
+              <span id="groupInputWip" class="text-xl font-mono font-bold text-cyan-400">-</span>
+              <span id="groupInputDecode" class="text-xs font-semibold text-white bg-slate-800/90 px-2 py-0.5 rounded-md border border-slate-700">-</span>
+            </div>
+          </div>
+          <div id="groupInputFormula" class="text-right font-mono text-[10px] text-slate-500">
+            <div>100 + N</div>
+            <div>N = -</div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 border border-indigo-500/30 flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono text-[10px] font-bold">TA2 GROUP_MODE</span>
+              <span class="text-xs text-slate-400">防呆時間鎖定參數</span>
+            </div>
+            <div class="mt-1.5 flex items-baseline gap-2 flex-wrap">
+              <span class="text-xs font-mono text-slate-400">output_wip =</span>
+              <span id="groupOutputWip" class="text-xl font-mono font-bold text-indigo-400">-</span>
+              <span id="groupOutputDecode" class="text-xs font-semibold text-white bg-slate-800/90 px-2 py-0.5 rounded-md border border-slate-700">-</span>
+            </div>
+          </div>
+          <div id="groupOutputFormula" class="text-right font-mono text-[10px] text-slate-500">
+            <div>A × 100 + B</div>
+            <div>Anti-Error</div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 border border-slate-700/80 flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold">TELEMETRY SYNC</span>
+              <span class="text-xs text-slate-400">系統參數同步時間</span>
+            </div>
+            <div class="mt-1.5 flex items-baseline gap-2">
+              <span id="groupUpdatedAt" class="text-base font-mono font-bold text-emerald-300">-</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">最後事件時間：<span id="metaLastEvent" class="font-mono text-amber-300">-</span></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Visual Pipeline Flow Diagram -->
+      <div class="glass-card rounded-2xl p-5 sm:p-6 overflow-x-auto">
+        <div class="min-w-[880px] grid grid-cols-11 items-center gap-2">
+          <div class="col-span-1 flex flex-col items-center justify-center p-3 rounded-xl bg-slate-900/90 border border-slate-700 text-center">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">起點投料</span>
+            <span class="text-sm font-mono font-bold text-cyan-400 mt-1">RAW IN</span>
+            <span id="topoRawMode" class="text-[10px] font-mono text-slate-400 mt-1">模式 #-</span>
+            <span class="text-[9px] text-slate-500">起點 WIP: 9999</span>
+          </div>
+
+          <div class="col-span-1 flex items-center justify-center px-1">
+            <div class="flow-arrow w-full"></div>
+          </div>
+
+          <!-- Station ST01 -->
+          <div id="cardTopoSt01" class="col-span-2 rounded-2xl bg-slate-900 border-2 bottleneck-pulse p-4 relative">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span class="text-base font-mono font-bold text-white">ST01</span>
+              </div>
+              <span id="badgeTopoSt01" class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40">主要瓶頸</span>
+            </div>
+            <div class="text-[10px] font-mono text-slate-400 mb-1.5">狀態：<span class="text-slate-200">IDLE / CLOSED</span></div>
+            <div class="text-xs text-slate-400 space-y-1 font-mono border-t border-slate-800 pt-1.5">
+              <div class="flex justify-between"><span>Mean CT:</span><span id="topoSt01Mean" class="text-rose-300 font-bold">-</span></div>
+              <div class="flex justify-between"><span>CV 波動:</span><span id="topoSt01Cv" class="text-slate-200">-</span></div>
+              <div class="flex justify-between"><span>完工樣本:</span><span id="topoSt01Count" class="text-slate-200">-</span></div>
+            </div>
+          </div>
+
+          <!-- Buffer 1: ST01_ST02 -->
+          <div class="col-span-1 flex flex-col items-center">
+            <div id="cardBuf12" class="w-full rounded-xl bg-slate-800/90 border border-cyan-500/40 p-2.5 text-center">
+              <span class="block text-[10px] font-mono text-cyan-300 font-bold">Buffer 1</span>
+              <span class="block text-[9px] font-mono text-cyan-200/80">ST01_ST02</span>
+              <div class="my-1 flex items-center justify-center gap-1">
+                <span class="text-xs text-slate-300">WIP =</span>
+                <span id="buf12Wip" class="text-lg font-mono font-bold text-cyan-400">0</span>
+                <span class="text-[10px] text-cyan-300">組</span>
+              </div>
+              <span id="buf12Note" class="block text-[9px] leading-tight text-cyan-100 bg-cyan-500/20 rounded px-1 py-0.5 font-semibold">-</span>
+              <span id="buf12Time" class="block text-[8px] font-mono text-slate-400 mt-0.5">-</span>
+            </div>
+            <div class="flow-arrow w-full mt-2"></div>
+          </div>
+
+          <!-- Station ST02 -->
+          <div id="cardTopoSt02" class="col-span-2 rounded-2xl bg-slate-900 border border-amber-500/60 p-4 relative">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span class="text-base font-mono font-bold text-white">ST02</span>
+              </div>
+              <span id="badgeTopoSt02" class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40">次要工站</span>
+            </div>
+            <div class="text-[10px] font-mono text-slate-400 mb-1.5">狀態：<span class="text-slate-200">IDLE / CLOSED</span></div>
+            <div class="text-xs text-slate-400 space-y-1 font-mono border-t border-slate-800 pt-1.5">
+              <div class="flex justify-between"><span>Mean CT:</span><span id="topoSt02Mean" class="text-amber-300 font-bold">-</span></div>
+              <div class="flex justify-between"><span>CV 波動:</span><span id="topoSt02Cv" class="text-amber-300 font-bold">-</span></div>
+              <div class="flex justify-between"><span>完工樣本:</span><span id="topoSt02Count" class="text-slate-200">-</span></div>
+            </div>
+          </div>
+
+          <!-- Buffer 2: ST02_ST03 -->
+          <div class="col-span-1 flex flex-col items-center">
+            <div id="cardBuf23" class="w-full rounded-xl bg-slate-800/90 border border-cyan-500/40 p-2.5 text-center">
+              <span class="block text-[10px] font-mono text-cyan-300 font-bold">Buffer 2</span>
+              <span class="block text-[9px] font-mono text-cyan-200/80">ST02_ST03</span>
+              <div class="my-1 flex items-center justify-center gap-1">
+                <span class="text-xs text-slate-300">WIP =</span>
+                <span id="buf23Wip" class="text-lg font-mono font-bold text-cyan-400">0</span>
+                <span class="text-[10px] text-cyan-300">組</span>
+              </div>
+              <span id="buf23Note" class="block text-[9px] leading-tight text-cyan-200/90 bg-cyan-500/15 rounded px-1 py-0.5">-</span>
+              <span id="buf23Time" class="block text-[8px] font-mono text-slate-400 mt-0.5">-</span>
+            </div>
+            <div class="flow-arrow w-full mt-2"></div>
+          </div>
+
+          <!-- Station ST03 -->
+          <div id="cardTopoSt03" class="col-span-2 rounded-2xl bg-slate-900 border border-emerald-500/50 p-4 relative">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span class="text-base font-mono font-bold text-white">ST03</span>
+              </div>
+              <span id="badgeTopoSt03" class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">下游工站</span>
+            </div>
+            <div class="text-[10px] font-mono text-slate-400 mb-1.5">狀態：<span class="text-slate-200">IDLE / CLOSED</span></div>
+            <div class="text-xs text-slate-400 space-y-1 font-mono border-t border-slate-800 pt-1.5">
+              <div class="flex justify-between"><span>Mean CT:</span><span id="topoSt03Mean" class="text-emerald-300 font-bold">-</span></div>
+              <div class="flex justify-between"><span>CV 波動:</span><span id="topoSt03Cv" class="text-slate-200">-</span></div>
+              <div class="flex justify-between"><span>完工樣本:</span><span id="topoSt03Count" class="text-slate-200">-</span></div>
+            </div>
+          </div>
+
+          <!-- End Output Node -->
+          <div class="col-span-1 flex flex-col items-center justify-center p-3 rounded-xl bg-slate-900/90 border border-emerald-500/40 text-center">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">終點產出</span>
+            <span id="topoTotalOutput" class="text-lg font-mono font-bold text-emerald-400 mt-1">-</span>
+            <span id="topoOutputBreakdown" class="text-[9px] font-mono text-slate-400 mt-0.5">-</span>
+            <span id="topoLockCode" class="text-[9px] font-mono text-indigo-300">鎖定 #-</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 模組二：站間 WIP 階梯時序圖與時間加權平均分析 -->
+    <section class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-6 rounded-full bg-amber-400"></span>
+          <h2 class="text-lg font-bold text-white">模組二、 站間 WIP 階梯時序圖與時間加權平均分析（TA5 Buffer Timeline & Time-Weighted WIP）</h2>
+        </div>
+        <div id="batchSwitcherContainer" class="inline-flex flex-wrap rounded-xl bg-slate-950 p-1 border border-slate-800 self-start"></div>
+      </div>
+
+      <div id="timeWeightedWipCards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+
+      <div class="glass-card rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 id="wipChartTitle" class="text-sm font-bold text-white">站間緩衝區在製品階梯時序圖（累計秒數 Elapsed Seconds）</h3>
+            <p class="text-xs text-slate-400">
+              時間加權公式：<span class="font-mono text-cyan-300">時間加權平均 WIP = Σ(WIP_i × Δt_i) / Makespan</span>；含 <span class="font-mono">INIT</span> 初始備料 <span class="text-emerald-300">+1</span>、<span class="font-mono">FINISH_PRODUCE</span> <span class="text-emerald-300">+1</span>、<span class="font-mono">START_CONSUME</span> <span class="text-rose-300">-1</span>
+            </p>
+          </div>
+          <button onclick="toggleWipCalcTable()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 self-start transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span id="toggleWipTableLabel">展開逐筆組·秒計算明細表</span>
+          </button>
+        </div>
+
+        <div class="relative h-72 sm:h-80 w-full">
+          <canvas id="wipTimelineChart"></canvas>
+        </div>
+
+        <div id="wipCalcTableWrapper" class="hidden mt-5 pt-4 border-t border-slate-800">
+          <div class="flex items-center justify-between mb-2.5">
+            <h4 class="text-xs font-bold text-cyan-300">TA5 站間緩衝區逐筆事件與時間加權積分（組·秒）計算表</h4>
+            <span class="text-[11px] font-mono text-slate-400">區間面積 = 區間 WIP × 持續時間 (Δt)</span>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-800 max-h-80">
+            <table class="w-full text-left border-collapse text-xs font-mono">
+              <thead class="sticky top-0 bg-slate-900 text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="py-2.5 px-3">場次</th>
+                  <th class="py-2.5 px-3">事件時鐘</th>
+                  <th class="py-2.5 px-3 text-right">累計秒數 (s)</th>
+                  <th class="py-2.5 px-3">事件類型</th>
+                  <th class="py-2.5 px-3">目標緩衝區</th>
+                  <th class="py-2.5 px-3 text-center">B1 前→後</th>
+                  <th class="py-2.5 px-3 text-center">B2 前→後</th>
+                  <th class="py-2.5 px-3 text-right">合計 WIP</th>
+                  <th class="py-2.5 px-3 text-right">區間 Δt (s)</th>
+                  <th class="py-2.5 px-3 text-right">B1 組·秒</th>
+                  <th class="py-2.5 px-3 text-right">B2 組·秒</th>
+                </tr>
+              </thead>
+              <tbody id="wipCalcTableBody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 模組三：基準績效診斷 -->
+    <section class="space-y-4">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2.5 h-6 rounded-full bg-indigo-400"></span>
+        <h2 class="text-lg font-bold text-white">模組三、 基準績效診斷（Station KPIs, Little's Law & G22 跨組基準對照）</h2>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 glass-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-white">三工站週期時間基準統計（平均數、中位數、標準差 SD 與變異係數 CV%）</h3>
+              <span id="kpiTotalSampleBadge" class="text-[11px] font-mono text-slate-400">n = - 筆作業</span>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-900 text-slate-400 border-b border-slate-800">
+                    <th class="py-2.5 px-3">工站</th>
+                    <th class="py-2.5 px-3 text-center">樣本數</th>
+                    <th class="py-2.5 px-3 text-right">平均 CT</th>
+                    <th class="py-2.5 px-3 text-right">中位數</th>
+                    <th class="py-2.5 px-3 text-right">範圍 (Min~Max)</th>
+                    <th class="py-2.5 px-3 text-right">SD / CV%</th>
+                    <th class="py-2.5 px-3">瓶頸與節拍判定</th>
+                  </tr>
+                </thead>
+                <tbody id="kpiTableBody" class="divide-y divide-slate-800/70 font-mono"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h4 class="text-xs font-semibold text-slate-300 mb-2">各工站加工時間分佈對比（最短 / 中位數 / 平均 / 最長秒數）</h4>
+            <div class="relative h-56 w-full">
+              <canvas id="stationKpiChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- What-If Bottleneck Simulator -->
+        <div class="lg:col-span-5 glass-card rounded-2xl p-5 sm:p-6 border border-cyan-500/30 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">What-If 瓶頸改善模擬器</span>
+              <button onclick="resetSimulator()" class="text-xs text-slate-400 hover:text-cyan-300 underline cursor-pointer">重設為基準值</button>
+            </div>
+            <h3 class="text-base font-bold text-white">調整各工站目標平均工時</h3>
+            <p class="text-xs text-slate-400 mt-1">拖動 <span class="font-mono text-rose-300">ST01</span>、<span class="font-mono text-amber-300">ST02</span>、<span class="font-mono text-emerald-300">ST03</span> 目標週期時間滑桿，即時計算系統瓶頸節拍、產線平衡率、UPH 產能與單批（10組產出）預期縮短秒數。</p>
+
+            <div class="mt-3 space-y-3">
+              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-semibold text-rose-300">ST01 目標平均工時</span>
+                  <span class="font-mono font-bold text-white"><span id="simSt01NewCt">-</span> <span class="text-slate-400 text-[11px]">(<span id="simSt01Pct">0</span>%)</span></span>
+                </div>
+                <input type="range" id="simSt01Slider" min="3.0" max="20.0" value="10.0" step="0.05" oninput="updateSimulator()"
+                  class="w-full accent-rose-500 cursor-pointer h-2 bg-slate-700 rounded-lg" />
+                <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
+                  <span>下限: 3.00s</span>
+                  <span id="simSt01BaseLabel">基準: -</span>
+                </div>
+              </div>
+
+              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-semibold text-amber-300">ST02 目標平均工時</span>
+                  <span class="font-mono font-bold text-white"><span id="simSt02NewCt">-</span> <span class="text-slate-400 text-[11px]">(<span id="simSt02Pct">0</span>%)</span></span>
+                </div>
+                <input type="range" id="simSt02Slider" min="3.0" max="20.0" value="10.0" step="0.05" oninput="updateSimulator()"
+                  class="w-full accent-amber-500 cursor-pointer h-2 bg-slate-700 rounded-lg" />
+                <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
+                  <span>下限: 3.00s</span>
+                  <span id="simSt02BaseLabel">基準: -</span>
+                </div>
+              </div>
+
+              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-semibold text-emerald-300">ST03 目標平均工時</span>
+                  <span class="font-mono font-bold text-white"><span id="simSt03NewCt">-</span> <span class="text-slate-400 text-[11px]">(<span id="simSt03Pct">0</span>%)</span></span>
+                </div>
+                <input type="range" id="simSt03Slider" min="3.0" max="20.0" value="10.0" step="0.05" oninput="updateSimulator()"
+                  class="w-full accent-emerald-500 cursor-pointer h-2 bg-slate-700 rounded-lg" />
+                <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
+                  <span>下限: 3.00s</span>
+                  <span id="simSt03BaseLabel">基準: -</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-3 pt-3 border-t border-slate-800">
+            <div class="grid grid-cols-2 gap-2">
+              <div class="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
+                <span class="block text-[10px] text-slate-400">系統瓶頸節拍 (Bottleneck CT)</span>
+                <div class="flex items-baseline gap-1.5 mt-0.5">
+                  <span id="simBottleneckCt" class="text-base font-mono font-bold text-rose-300">-</span>
+                  <span id="simNewBottleneckTag" class="text-[10px] font-mono text-slate-400">(-)</span>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
+                <span class="block text-[10px] text-slate-400">產線平衡率 (Line Balance)</span>
+                <div class="flex items-baseline gap-1.5 mt-0.5">
+                  <span id="simBalanceEff" class="text-base font-mono font-bold text-emerald-400">-</span>
+                  <span id="simBalanceDelta" class="text-[10px] font-mono text-slate-500">-</span>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
+                <span class="block text-[10px] text-slate-400">理論每小時產能 (UPH)</span>
+                <div class="flex items-baseline gap-1.5 mt-0.5">
+                  <span id="simThroughput" class="text-base font-mono font-bold text-cyan-400">-</span>
+                  <span id="simThroughputGain" class="text-[11px] font-mono text-emerald-400">+0.0%</span>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
+                <span class="block text-[10px] text-slate-400">單批預期縮短秒數 (10組基準)</span>
+                <div class="flex items-baseline gap-1.5 mt-0.5">
+                  <span id="simBatchSavedSec" class="text-base font-mono font-bold text-amber-300">0.00s</span>
+                  <span class="text-[10px] font-mono text-slate-400">節省工時</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3.3 Per-Product Flow & Waiting Time Breakdown + Little's Law & Benchmark -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-6 glass-card rounded-2xl p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-bold text-white">逐件在製品緩衝區等待時間拆解（Waiting Time = 下游開工 - 上游完工）</h3>
+            <span id="productCountBadge" class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono text-[10px]">- 件追蹤</span>
+          </div>
+          <p class="text-xs text-slate-400 mb-3">
+            拆解各產品在 Buffer 1（<span class="font-mono">ST01_ST02</span>）與 Buffer 2（<span class="font-mono">ST02_ST03</span>）之等待時間與流轉狀態。
+          </p>
+          <div class="overflow-x-auto rounded-xl border border-slate-800 max-h-96">
+            <table class="w-full text-left border-collapse text-xs font-mono">
+              <thead class="sticky top-0 bg-slate-900 text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="py-2.5 px-2.5">產品編號</th>
+                  <th class="py-2.5 px-2.5">經過路徑</th>
+                  <th class="py-2.5 px-2.5 text-right">Wait_B1</th>
+                  <th class="py-2.5 px-2.5 text-right">Wait_B2</th>
+                  <th class="py-2.5 px-2.5">流轉診斷備註</th>
+                </tr>
+              </thead>
+              <tbody id="productFlowTableBody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 glass-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-sm font-bold text-white">跨組別基準績效與 Little's Law (<span class="font-mono text-cyan-300">L = λ × W</span>) 對照表</h3>
+              <span id="benchmarkHeaderBadge" class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono text-[10px]">vs. G22 基準</span>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">
+              對照 <span class="font-mono text-slate-300">G22-T3 / G22-T4</span> 標準線平衡基準，驗證系統週期時間 <span class="font-mono text-slate-200">CT = Makespan / 產出組數</span>、平均產出率 <span class="font-mono text-slate-200">λ = 1/CT</span> 與推算平均停留時間 <span class="font-mono text-slate-200">W = L / λ</span>。
+            </p>
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+              <table class="w-full text-left border-collapse text-xs font-mono">
+                <thead id="benchmarkTableHead"></thead>
+                <tbody id="benchmarkTableBody" class="divide-y divide-slate-800/70"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="littlesLawConclusionBox" class="mt-3 p-3 rounded-xl bg-slate-900/90 border border-slate-800 text-xs text-slate-300 leading-relaxed"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 模組四：異常點剖析與資料治理建議 -->
+    <section class="space-y-4">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2.5 h-6 rounded-full bg-rose-500"></span>
+        <h2 class="text-lg font-bold text-white">模組四、 異常點剖析與資料治理建議（Root Cause & Data Quality Diagnostics）</h2>
+      </div>
+      <div id="diagnosticsCardsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- 模組五：TA1 全事件流轉與異常標記檢核表 -->
+    <section class="space-y-4">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2.5 h-6 rounded-full bg-emerald-400"></span>
+        <h2 class="text-lg font-bold text-white">模組五、 TA1 全事件流轉與異常標記檢核表（Complete Event Telemetry Audit）</h2>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-sm font-bold text-white">全製程事件明細與異常高亮檢核（ta1_events，目前顯示 <span id="eventCountLabel" class="text-cyan-400">0</span> 筆）</h3>
+            <p class="text-xs text-slate-400">自動高亮：<span class="text-purple-300 font-semibold">逆序作業（ST02→ST01）</span>、<span class="text-amber-300 font-semibold">未閉環滯留件</span> 與 <span class="text-rose-300 font-semibold">起點佔位碼（wip_before_start = 9999）</span></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <select id="eventBatchFilter" onchange="renderEventsTable()" class="bg-slate-900 border border-slate-700 text-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-cyan-500"></select>
+            <select id="eventStationFilter" onchange="renderEventsTable()" class="bg-slate-900 border border-slate-700 text-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-cyan-500">
+              <option value="ALL">工站篩選：全部工站</option>
+              <option value="ST01">ST01</option>
+              <option value="ST02">ST02</option>
+              <option value="ST03">ST03</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-800 max-h-[540px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 bg-slate-900/95 z-10">
+              <tr class="text-slate-400 border-b border-slate-800 font-mono">
+                <th class="py-3 px-3">#</th>
+                <th class="py-3 px-3">場次</th>
+                <th class="py-3 px-3">產品編號</th>
+                <th class="py-3 px-3">工站</th>
+                <th class="py-3 px-3">開始時間</th>
+                <th class="py-3 px-3">完工時間</th>
+                <th class="py-3 px-3">加工耗時 (s)</th>
+                <th class="py-3 px-3">WIP 變化 (前→後)</th>
+                <th class="py-3 px-3">異常診斷與欄位檢核標籤</th>
+              </tr>
+            </thead>
+            <tbody id="eventsTableBody" class="divide-y divide-slate-800/70 font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-800/80 mt-10 py-5 text-center text-xs text-slate-500">
+    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ Supabase REST API 即時連線版
+  </footer>
+
+  <!-- Embedded Supabase Connector (from data.js) & Dashboard Engine -->
+  <script>
+    // =========================================================================
+    // 1. SUPABASE CLOUD REST API CONNECTOR (Adapted from data.js)
+    // =========================================================================
+    window.APP_CONFIG = {
+      SUPABASE_URL: "https://dnbngzuwaltmkalfyydk.supabase.co",
+      SUPABASE_KEY: "sb_publishable_DeHuWKMzk_smJiNPn4XJfw_-q0MiP-s",
+    };
+
+    window.ModelABData = (() => {
+      "use strict";
+      const tables = {
+        ta1_events: "event",
+        ta2_station_wip: "station_wip",
+        ta3_station_flow: "station_flow",
+        ta4_production_run: "production_run",
+        ta5_wip_timeline: "wip_timeline"
+      };
+      const order = { production_run: "created_at.asc,id.asc" };
+
+      async function readTable(table) {
+        const C = window.APP_CONFIG;
+        const rows = [];
+        for (let page = 0; page < 10000; page++) {
+          const query = new URLSearchParams({
+            select: "*",
+            order: order[table] || "id.asc",
+            limit: "1000",
+            offset: String(rows.length)
+          });
+          const res = await fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/" + table + "?" + query, {
+            headers: { apikey: C.SUPABASE_KEY, Prefer: "count=exact" },
+            signal: AbortSignal.timeout(25000)
+          });
+          if (!res.ok) throw new Error(table + " HTTP " + res.status + "：" + await res.text());
+          const batch = await res.json();
+          if (!Array.isArray(batch)) throw new Error(table + " 回傳格式錯誤");
+          rows.push(...batch);
+          const total = (res.headers.get("content-range") || "").split("/")[1];
+          if (!batch.length || (total && total !== "*" && rows.length >= Number(total))) return rows;
+        }
+        throw new Error(table + " 超過分頁上限");
+      }
+
+      const str = v => String(v ?? "").trim().toUpperCase();
+      const groupOf = v => str(v).match(/^G\d+(?=-|$)/)?.[0] || "";
+      const roundOf = v => {
+        const s = str(v);
+        const m = s.match(/^(?:G\d+-T|TEST)(\d+)(?:-|$)/);
+        return m ? "TEST" + Number(m[1]) : /(?:^|-)OFFICIAL$|^FORMAL$/.test(s) ? "FORMAL" : "";
+      };
+
+      function explicit(r) {
+        const codes = [r.flow_key, r.run_code, r.run_id, r.group_id];
+        const group = groupOf(r.base_group_id) || codes.map(groupOf).find(Boolean) || "";
+        const round = codes.map(roundOf).find(Boolean) || roundOf(r.round) || roundOf(r.product_id) || (str(r.product_id).startsWith("TEST") ? "TEST1" : "");
+        return { group, round };
+      }
+
+      function catalog(data) {
+        const runs = new Map();
+        for (const [key, rows] of Object.entries(data)) {
+          if (key !== "ta1_events" && key !== "ta4_production_run") continue;
+          for (const r of rows) {
+            const a = explicit(r);
+            const id = str(r.run_uuid || r.run_id || (key === "ta4_production_run" ? r.id : ""));
+            if (!a.round && key === "ta1_events" && r.product_id) a.round = "FORMAL";
+            if (id && !groupOf(id)) {
+              const old = runs.get(id) || {};
+              runs.set(id, { group: a.group || old.group, round: a.round || old.round });
+            }
+          }
+        }
+        const identify = (r, key) => {
+          const a = explicit(r);
+          const id = str(r.run_uuid || r.run_id || (key === "ta4_production_run" ? r.id : ""));
+          const linked = runs.get(id) || {};
+          return {
+            group: a.group || linked.group || "",
+            round: a.round || linked.round || (key === "ta1_events" && r.product_id ? "FORMAL" : "")
+          };
+        };
+        const pairs = new Map();
+        for (const [key, rows] of Object.entries(data)) {
+          for (const r of rows) {
+            const { group, round } = identify(r, key);
+            if (group && round) pairs.set(group + "|" + round, { group, round });
+          }
+        }
+        return {
+          identify,
+          pairs: [...pairs.values()].sort((a, b) =>
+            a.group.localeCompare(b.group, undefined, { numeric: true }) ||
+            a.round.localeCompare(b.round, undefined, { numeric: true })
+          )
+        };
+      }
+
+      async function load() {
+        const data = Object.fromEntries(
+          await Promise.all(Object.entries(tables).map(async ([k, t]) => [k, await readTable(t)]))
+        );
+        return { data, ...catalog(data) };
+      }
+
+      function exportJSON(snapshot, group = "ALL", round = "ALL") {
+        const groups = group === "ALL" ? null : new Set(Array.isArray(group) ? group : [group]);
+        const matchesGroup = g => groups === null || groups.has(g);
+        const pairs = snapshot.pairs.filter(p =>
+          matchesGroup(p.group) &&
+          (round === "ALL" || p.round === round)
+        );
+        const output = {
+          metadata: {
+            relay_schema_version: "3.0",
+            timezone: "Asia/Taipei",
+            group_id: groups === null ? "ALL" : groups.size === 1 ? [...groups][0] : "MULTI",
+            round,
+            exported_at: new Date().toISOString(),
+            group_ids: groups === null ? [...new Set(pairs.map(p => p.group))] : [...groups],
+            rounds: [...new Set(pairs.map(p => p.round))],
+            shared_group_rows_included: true
+          }
+        };
+        for (const [key, rows] of Object.entries(snapshot.data)) {
+          output[key] = rows.filter(r => {
+            if (group === "ALL" && round === "ALL") return true;
+            const a = snapshot.identify(r, key);
+            if (!matchesGroup(a.group)) return false;
+            if (round === "ALL" || a.round === round) return true;
+            return !a.round && ["ta2_station_wip", "ta3_station_flow"].includes(key) &&
+              !r.run_uuid && (!r.run_id || groupOf(r.run_id)) &&
+              pairs.some(p => p.group === a.group);
+          });
+        }
+        return output;
+      }
+
+      const filename = (group = "ALL", round = "ALL") =>
+        (Array.isArray(group) ? [...new Set(group)].join("-") : group) + "_" + round + ".json";
+
+      function download(json, name) {
+        const url = URL.createObjectURL(new Blob([JSON.stringify(json, null, 2)], { type: "application/json" }));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = name;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      return Object.freeze({ load, exportJSON, filename, download, catalog });
+    })();
+
+    // =========================================================================
+    // 2. FALLBACK BENCHMARK DATA & GLOBAL APPLICATION STATE
+    // =========================================================================
+    const G22_BENCHMARKS = {
+      'G22-T3': {
+        makespan: 354.75,
+        outputCount: 4,
+        systemCt: 88.69,
+        lambda: 0.0113,
+        avgWipB1: 0.371,
+        avgWipB2: 1.076,
+        avgTotalWip: 1.447,
+        lineBalance: 81.4
+      },
+      'G22-T4': {
+        makespan: 300.40,
+        outputCount: 5,
+        systemCt: 60.08,
+        lambda: 0.0166,
+        avgWipB1: 0.520,
+        avgWipB2: 0.960,
+        avgTotalWip: 1.480,
+        lineBalance: 84.2
+      }
+    };
+
+    let cloudSnapshot = null;
+    let selectedCloudGroupId = 'G01';
+    let currentDb = { groups: {} };
+    let activeGroup = null;
+    let currentWipBatchMode = '';
+    let wipChartInstance = null;
+    let kpiChartInstance = null;
+    let computedBatchAnalytics = {};
+    let reverseEventIdsGlobal = new Set();
+    let unclosedProductIdsGlobal = new Set();
+    let stationStatsCache = {
+      ST01: { mean: 0, median: 0, min: 0, max: 0, sd: 0, cv: 0, count: 0 },
+      ST02: { mean: 0, median: 0, min: 0, max: 0, sd: 0, cv: 0, count: 0 },
+      ST03: { mean: 0, median: 0, min: 0, max: 0, sd: 0, cv: 0, count: 0 }
+    };
+
+    // =========================================================================
+    // 3. CLOUD SYNC & EXPORT / IMPORT CONTROLLERS
+    // =========================================================================
+    function setCloudLoading(isLoading, stepText = '') {
+      const overlay = document.getElementById('cloudLoadingOverlay');
+      if (isLoading) {
+        if (stepText) document.getElementById('cloudLoadingStep').textContent = stepText;
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      } else {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }
+    }
+
+    function updateCloudBadge(isOnline, labelText) {
+      const badge = document.getElementById('cloudStatusBadge');
+      if (isOnline) {
+        badge.className = 'px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 flex items-center gap-1.5';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>${labelText}`;
+      } else {
+        badge.className = 'px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/35 flex items-center gap-1.5';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>${labelText}`;
+      }
+    }
+
+    async function syncFromSupabase() {
+      setCloudLoading(true, '正在從 Supabase 讀取 5 張即時資料表...');
+      try {
+        cloudSnapshot = await window.ModelABData.load();
+
+        // Populate available group IDs in dropdown
+        const groupSet = new Set(cloudSnapshot.pairs.map(p => p.group));
+        (cloudSnapshot.data.ta1_events || []).forEach(r => { if (r.group_id) groupSet.add(r.group_id.trim().toUpperCase()); });
+        const availableGroups = [...groupSet].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+        const selector = document.getElementById('cloudGroupSelector');
+        if (availableGroups.length > 0) {
+          if (!availableGroups.includes(selectedCloudGroupId)) {
+            selectedCloudGroupId = availableGroups.includes('G01') ? 'G01' : availableGroups[0];
+          }
+          selector.innerHTML = availableGroups.map(g =>
+            `<option value="${g}" class="bg-slate-900" ${g === selectedCloudGroupId ? 'selected' : ''}>${g} 組</option>`
+          ).join('');
+        } else {
+          selector.innerHTML = `<option value="ALL" class="bg-slate-900">ALL (無分組)</option>`;
+          selectedCloudGroupId = 'ALL';
+        }
+
+        applyCloudGroupSelection();
+        updateCloudBadge(true, 'Supabase 雲端已連線');
+        showToast(`雲端同步完成！已載入 ${selectedCloudGroupId} 組最新資料（共 ${availableGroups.length} 組可用）`, 'success');
+      } catch (err) {
+        console.error(err);
+        updateCloudBadge(false, '雲端連線失敗（可匯入本機 JSON）');
+        showToast(`Supabase 連線錯誤：${err.message}`, 'error');
+      } finally {
+        setCloudLoading(false);
+      }
+    }
+
+    function onSelectCloudGroup() {
+      selectedCloudGroupId = document.getElementById('cloudGroupSelector').value;
+      if (cloudSnapshot) {
+        applyCloudGroupSelection();
+        showToast(`已切換至雲端組別：${selectedCloudGroupId}`, 'info');
+      }
+    }
+
+    function applyCloudGroupSelection() {
+      if (!cloudSnapshot) return;
+      const exported = window.ModelABData.exportJSON(cloudSnapshot, selectedCloudGroupId, 'ALL');
+      const gid = exported.metadata?.group_id || selectedCloudGroupId;
+      currentDb = {
+        relay_schema_version: '3.0',
+        groups: {
+          [gid]: {
+            group_id: gid,
+            timezone: exported.metadata?.timezone || 'Asia/Taipei',
+            exported_at: exported.metadata?.exported_at || new Date().toISOString(),
+            ...exported
+          }
+        }
+      };
+      currentWipBatchMode = '';
+      renderDashboard();
+    }
+
+    function downloadCurrentJson() {
+      if (cloudSnapshot) {
+        const exported = window.ModelABData.exportJSON(cloudSnapshot, selectedCloudGroupId, 'ALL');
+        const fname = window.ModelABData.filename(selectedCloudGroupId, 'ALL');
+        window.ModelABData.download(exported, fname);
+        showToast(`已匯出雲端快照：${fname}`, 'success');
+      } else if (activeGroup) {
+        const fname = `${activeGroup.group_id}_ALL.json`;
+        window.ModelABData.download(activeGroup, fname);
+        showToast(`已匯出本機快照：${fname}`, 'success');
+      }
+    }
+
+    function saveConfigAndSync() {
+      const url = document.getElementById('cfgSupabaseUrl').value.trim();
+      const key = document.getElementById('cfgSupabaseKey').value.trim();
+      if (url && key) {
+        window.APP_CONFIG.SUPABASE_URL = url;
+        window.APP_CONFIG.SUPABASE_KEY = key;
+        closeJsonModal();
+        syncFromSupabase();
+      } else {
+        showToast('請輸入完整的 Supabase URL 與 Key', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 4. UTILITY & STATISTICAL FUNCTIONS
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'bg-slate-800 border-cyan-500/50 text-cyan-200',
+        success: 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200',
+        error: 'bg-rose-950/90 border-rose-500/60 text-rose-200'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs font-medium shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function formatClock(isoStr, preferClock = null) {
+      if (preferClock) return preferClock;
+      if (!isoStr) return '-';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) {
+        const parts = isoStr.split('T');
+        return parts.length > 1 ? parts[1].split('+')[0].split('Z')[0] : isoStr;
+      }
+      const utc8 = new Date(d.getTime() + 8 * 3600 * 1000);
+      return utc8.toISOString().slice(11, 23);
+    }
+
+    function formatDateTime(isoStr) {
+      if (!isoStr) return '-';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return isoStr.replace('T', ' ').slice(0, 23);
+      const utc8 = new Date(d.getTime() + 8 * 3600 * 1000);
+      return utc8.toISOString().replace('T', ' ').slice(0, 23);
+    }
+
+    function computeDetailedStats(arr) {
+      const n = arr.length;
+      if (n === 0) return { count: 0, mean: 0, median: 0, min: 0, max: 0, sd: 0, cv: 0 };
+      const sorted = [...arr].sort((a, b) => a - b);
+      const mean = arr.reduce((a, b) => a + b, 0) / n;
+      const median = n % 2 === 1 ? sorted[Math.floor(n / 2)] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+      const min = sorted[0];
+      const max = sorted[n - 1];
+      const variance = n > 1 ? arr.reduce((sum, v) => sum + Math.pow(v - mean, 2), 0) / (n - 1) : 0;
+      const sd = Math.sqrt(variance);
+      const cv = mean > 0 ? (sd / mean) * 100 : 0;
+      return {
+        count: n,
+        mean: Number(mean.toFixed(2)),
+        median: Number(median.toFixed(2)),
+        min: Number(min.toFixed(2)),
+        max: Number(max.toFixed(2)),
+        sd: Number(sd.toFixed(2)),
+        cv: Number(cv.toFixed(1))
+      };
+    }
+
+    function decodeGroupMode(inputWip, outputWip) {
+      const testNum = inputWip >= 100 ? inputWip - 100 : inputWip;
+      const startLock = Math.floor(outputWip / 100);
+      const finishCool = outputWip % 100;
+      return {
+        testNum,
+        startLock,
+        finishCool,
+        inputLabel: `解碼：測試模式第 ${testNum} 次測試`,
+        outputLabel: `開工鎖定 ${startLock} 秒 + 完工冷卻 ${finishCool} 秒`
+      };
+    }
+
+    function getProductBatchPrefix(pid) {
+      if (!pid) return 'UNKNOWN';
+      const m = pid.match(/^([A-Z0-9]+)-/);
+      return m ? m[1] : pid;
+    }
+
+    // =========================================================================
+    // 5. TIME-WEIGHTED WIP & IE LEAN ANALYTICS ENGINE
+    // =========================================================================
+    function computeTimeWeightedWipAnalytics(group) {
+      const runs = [...(group.ta4_production_run || [])].sort(
+        (a, b) => new Date(a.started_at) - new Date(b.started_at)
+      );
+      const timeline = group.ta5_wip_timeline || [];
+      const events = group.ta1_events || [];
+      const results = {};
+
+      runs.forEach(run => {
+        const fKey = run.flow_key;
+        const runStartMs = new Date(run.started_at).getTime();
+        const runEndMs = new Date(run.ended_at).getTime();
+        const makespanSec = Number(((runEndMs - runStartMs) / 1000).toFixed(3));
+
+        const runEvents = timeline
+          .filter(t => t.flow_key === fKey || t.run_id === run.id)
+          .sort((a, b) => {
+            const dt = new Date(a.event_time) - new Date(b.event_time);
+            return dt !== 0 ? dt : (Number(a.id) - Number(b.id));
+          });
+
+        let b1 = 0;
+        let b2 = 0;
+        const initEvents = runEvents.filter(e => e.event_type === 'INIT');
+        initEvents.forEach(ie => {
+          if (ie.buffer_id === 'ST01_ST02') b1 = ie.wip_after;
+          if (ie.buffer_id === 'ST02_ST03') b2 = ie.wip_after;
+        });
+
+        const steps = [];
+        let prevTimeMs = runStartMs;
+        let areaB1 = 0;
+        let areaB2 = 0;
+        let zeroTimeB1 = 0;
+        let zeroTimeB2 = 0;
+
+        steps.push({
+          flowKey: fKey,
+          clock: formatClock(run.started_at),
+          elapsedSec: 0,
+          eventType: initEvents.length > 0 ? 'RUN_START (含 INIT)' : 'RUN_START',
+          bufferId: initEvents.length > 0 ? 'ST01_ST02 & ST02_ST03' : '-',
+          b1Before: 0,
+          b1After: b1,
+          b2Before: 0,
+          b2After: b2,
+          totalWip: b1 + b2,
+          dtSec: 0,
+          areaB1: 0,
+          areaB2: 0
+        });
+
+        const activeEvents = runEvents.filter(e => e.event_type !== 'INIT');
+        activeEvents.forEach(ev => {
+          const evMs = Math.max(runStartMs, Math.min(runEndMs, new Date(ev.event_time).getTime()));
+          const dt = (evMs - prevTimeMs) / 1000;
+
+          areaB1 += b1 * dt;
+          areaB2 += b2 * dt;
+          if (b1 === 0) zeroTimeB1 += dt;
+          if (b2 === 0) zeroTimeB2 += dt;
+
+          const lastStep = steps[steps.length - 1];
+          lastStep.dtSec = Number(dt.toFixed(3));
+          lastStep.areaB1 = Number((b1 * dt).toFixed(2));
+          lastStep.areaB2 = Number((b2 * dt).toFixed(2));
+
+          const b1Prev = b1;
+          const b2Prev = b2;
+          if (ev.buffer_id === 'ST01_ST02') b1 = ev.wip_after;
+          if (ev.buffer_id === 'ST02_ST03') b2 = ev.wip_after;
+
+          steps.push({
+            flowKey: fKey,
+            clock: formatClock(ev.event_time, ev.event_clock),
+            elapsedSec: Number(((evMs - runStartMs) / 1000).toFixed(3)),
+            eventType: ev.event_type,
+            bufferId: ev.buffer_id,
+            b1Before: b1Prev,
+            b1After: b1,
+            b2Before: b2Prev,
+            b2After: b2,
+            totalWip: b1 + b2,
+            dtSec: 0,
+            areaB1: 0,
+            areaB2: 0
+          });
+
+          prevTimeMs = evMs;
+        });
+
+        const tailDt = Math.max(0, (runEndMs - prevTimeMs) / 1000);
+        areaB1 += b1 * tailDt;
+        areaB2 += b2 * tailDt;
+        if (b1 === 0) zeroTimeB1 += tailDt;
+        if (b2 === 0) zeroTimeB2 += tailDt;
+
+        const lastStep = steps[steps.length - 1];
+        lastStep.dtSec = Number(tailDt.toFixed(3));
+        lastStep.areaB1 = Number((b1 * tailDt).toFixed(2));
+        lastStep.areaB2 = Number((b2 * tailDt).toFixed(2));
+
+        steps.push({
+          flowKey: fKey,
+          clock: formatClock(run.ended_at),
+          elapsedSec: makespanSec,
+          eventType: 'RUN_CLOSED',
+          bufferId: '-',
+          b1Before: b1,
+          b1After: b1,
+          b2Before: b2,
+          b2After: b2,
+          totalWip: b1 + b2,
+          dtSec: 0,
+          areaB1: 0,
+          areaB2: 0
+        });
+
+        const runFinishUnits = events.filter(e => {
+          if (e.station_id !== 'ST03') return false;
+          if (e.run_id) return e.run_id === run.id;
+          const finMs = new Date(e.finish_time).getTime();
+          return finMs >= runStartMs && finMs <= runEndMs;
+        }).length;
+
+        const avgWipB1 = makespanSec > 0 ? areaB1 / makespanSec : 0;
+        const avgWipB2 = makespanSec > 0 ? areaB2 / makespanSec : 0;
+        const avgTotalWip = avgWipB1 + avgWipB2;
+        const systemCt = runFinishUnits > 0 ? makespanSec / runFinishUnits : 0;
+        const lambda = systemCt > 0 ? 1 / systemCt : 0;
+        const littlesW = lambda > 0 ? avgTotalWip / lambda : 0;
+
+        results[fKey] = {
+          flowKey: fKey,
+          runId: run.id,
+          makespanSec,
+          areaB1: Number(areaB1.toFixed(2)),
+          areaB2: Number(areaB2.toFixed(2)),
+          avgWipB1: Number(avgWipB1.toFixed(3)),
+          avgWipB2: Number(avgWipB2.toFixed(3)),
+          avgTotalWip: Number(avgTotalWip.toFixed(3)),
+          zeroTimeB1: Number(zeroTimeB1.toFixed(2)),
+          zeroPctB1: makespanSec > 0 ? Number(((zeroTimeB1 / makespanSec) * 100).toFixed(1)) : 0,
+          zeroTimeB2: Number(zeroTimeB2.toFixed(2)),
+          zeroPctB2: makespanSec > 0 ? Number(((zeroTimeB2 / makespanSec) * 100).toFixed(1)) : 0,
+          endWipB1: b1,
+          endWipB2: b2,
+          outputUnits: runFinishUnits,
+          systemCt: Number(systemCt.toFixed(2)),
+          lambda: Number(lambda.toFixed(4)),
+          littlesW: Number(littlesW.toFixed(2)),
+          steps
+        };
+      });
+
+      return results;
+    }
+
+    // =========================================================================
+    // 6. ANOMALY & DIAGNOSTIC DETECTION ENGINE
+    // =========================================================================
+    function analyzeAnomalies(group) {
+      const events = [...(group.ta1_events || [])].sort(
+        (a, b) => new Date(a.start_time) - new Date(b.start_time)
+      );
+      const stationOrder = { ST01: 1, ST02: 2, ST03: 3 };
+      const productHistory = {};
+      reverseEventIdsGlobal = new Set();
+      unclosedProductIdsGlobal = new Set();
+
+      const reverseProducts = [];
+      events.forEach(ev => {
+        const pid = ev.product_id;
+        if (!productHistory[pid]) productHistory[pid] = [];
+        const prevMax = productHistory[pid].reduce((m, s) => Math.max(m, stationOrder[s] || 0), 0);
+        const cur = stationOrder[ev.station_id] || 0;
+        if (cur < prevMax) {
+          reverseEventIdsGlobal.add(ev.id);
+          if (!reverseProducts.includes(pid)) reverseProducts.push(pid);
+        }
+        productHistory[pid].push(ev.station_id);
+      });
+
+      Object.entries(productHistory).forEach(([pid, stations]) => {
+        if (!stations.includes('ST03')) {
+          unclosedProductIdsGlobal.add(pid);
+        }
+      });
+
+      const timeline = group.ta5_wip_timeline || [];
+      const seenKeys = new Set();
+      let duplicateTimelineCount = 0;
+      timeline.forEach(t => {
+        if (t.source_event_id) {
+          const k = `${t.source_event_id}|${t.event_type}|${t.buffer_id}`;
+          if (seenKeys.has(k)) duplicateTimelineCount++;
+          else seenKeys.add(k);
+        }
+      });
+
+      const wip9999Count = events.filter(e => e.wip_before_start === 9999).length;
+      return {
+        reverseProducts,
+        unclosedProducts: [...unclosedProductIdsGlobal],
+        duplicateTimelineCount,
+        wip9999Count
+      };
+    }
+
+    // =========================================================================
+    // 7. MAIN RENDER ORCHESTRATOR
+    // =========================================================================
+    function renderDashboard() {
+      const groupKeys = Object.keys(currentDb.groups || {});
+      if (groupKeys.length === 0) return;
+      const gKey = groupKeys[0];
+      activeGroup = currentDb.groups[gKey];
+
+      const schemaVer = currentDb.relay_schema_version || activeGroup.relay_schema_version || '3.0';
+      document.getElementById('dashboardTitle').textContent = `${activeGroup.group_id} 產線雲端 Digital Shadow 與基準績效診斷看板`;
+      document.getElementById('metaSchemaVersion').textContent = `Supabase 5-Table v${schemaVer}`;
+      document.getElementById('metaExportedAt').textContent = formatDateTime(activeGroup.exported_at).slice(0, 19);
+
+      const events = activeGroup.ta1_events || [];
+      const lastFinish = events.length > 0
+        ? events.reduce((latest, e) => (new Date(e.finish_time) > new Date(latest) ? e.finish_time : latest), events[0].finish_time)
+        : activeGroup.last_event_time;
+      document.getElementById('metaLastEvent').textContent = formatDateTime(lastFinish);
+
+      const runs = activeGroup.ta4_production_run || [];
+      const allClosed = runs.length > 0 && runs.every(r => r.status === 'CLOSED');
+      document.getElementById('metaStatus').textContent = allClosed ? 'CLOSED (所有批次已結案)' : 'RUNNING (生產執行中)';
+
+      // Group Mode Decoding (TA2)
+      const ta2List = activeGroup.ta2_station_wip || [];
+      const groupModeRow = ta2List.find(r => r.station_id === 'GROUP_MODE') || ta2List[0];
+      if (groupModeRow) {
+        const decoded = decodeGroupMode(groupModeRow.input_wip, groupModeRow.output_wip);
+        document.getElementById('groupInputWip').textContent = groupModeRow.input_wip;
+        document.getElementById('groupInputDecode').textContent = decoded.inputLabel;
+        document.getElementById('groupInputFormula').innerHTML = `<div>100 + N</div><div>N = ${decoded.testNum}</div>`;
+        document.getElementById('groupOutputWip').textContent = groupModeRow.output_wip;
+        document.getElementById('groupOutputDecode').textContent = decoded.outputLabel;
+        document.getElementById('groupOutputFormula').innerHTML = `<div>${decoded.startLock} × 100 + ${decoded.finishCool}</div><div>Anti-Error</div>`;
+        document.getElementById('groupUpdatedAt').textContent = formatDateTime(groupModeRow.updated_at);
+        document.getElementById('topoRawMode').textContent = `模式 #${groupModeRow.input_wip}`;
+        document.getElementById('topoLockCode').textContent = `鎖定 #${groupModeRow.output_wip}`;
+      }
+
+      // Topology & Buffer Levels
+      const ta3 = activeGroup.ta3_station_flow || [];
+      const topoBadge = document.getElementById('topologySourceBadge');
+      if (ta3.length === 0) {
+        topoBadge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/35';
+        topoBadge.textContent = '⚠ ta3_station_flow 為空陣列 ‧ 已由 ta4_production_run.flow_snapshot 還原拓撲';
+      } else {
+        topoBadge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/35';
+        topoBadge.textContent = `✓ 已由雲端 ta3_station_flow 載入 ${ta3.length} 筆站點拓撲定義 (ST01 → ST02 → ST03)`;
+      }
+
+      const timeline = [...(activeGroup.ta5_wip_timeline || [])].sort(
+        (a, b) => new Date(a.event_time) - new Date(b.event_time) || (Number(a.id) - Number(b.id))
+      );
+      const buf12Events = timeline.filter(t => t.buffer_id === 'ST01_ST02');
+      const buf23Events = timeline.filter(t => t.buffer_id === 'ST02_ST03');
+      const lastB1 = buf12Events.length ? buf12Events[buf12Events.length - 1] : null;
+      const lastB2 = buf23Events.length ? buf23Events[buf23Events.length - 1] : null;
+      const latestBuf12 = lastB1 ? lastB1.wip_after : 0;
+      const latestBuf23 = lastB2 ? lastB2.wip_after : 0;
+
+      document.getElementById('buf12Wip').textContent = latestBuf12;
+      document.getElementById('buf12Note').textContent = latestBuf12 > 0 ? `⚠ 結案殘留 ${latestBuf12} 組` : '已全數消耗 (清空)';
+      document.getElementById('buf12Time').textContent = lastB1 ? `${formatClock(lastB1.event_time, lastB1.event_clock)} 更新` : '-';
+      document.getElementById('cardBuf12').className = latestBuf12 > 0
+        ? 'w-full rounded-xl bg-amber-500/15 border-2 border-amber-500/70 p-2.5 text-center shadow-lg shadow-amber-500/10'
+        : 'w-full rounded-xl bg-slate-800/90 border border-cyan-500/40 p-2.5 text-center';
+
+      document.getElementById('buf23Wip').textContent = latestBuf23;
+      document.getElementById('buf23Note').textContent = latestBuf23 === 0 ? '已全數消耗 (清空)' : `結案殘留 ${latestBuf23} 組`;
+      document.getElementById('buf23Time').textContent = lastB2 ? `${formatClock(lastB2.event_time, lastB2.event_clock)} 更新` : '-';
+      document.getElementById('cardBuf23').className = latestBuf23 > 0
+        ? 'w-full rounded-xl bg-amber-500/15 border-2 border-amber-500/70 p-2.5 text-center shadow-lg shadow-amber-500/10'
+        : 'w-full rounded-xl bg-slate-800/90 border border-cyan-500/40 p-2.5 text-center';
+
+      const st03Events = events.filter(e => e.station_id === 'ST03');
+      document.getElementById('topoTotalOutput').textContent = `${st03Events.length} 組`;
+      const batchCounts = {};
+      st03Events.forEach(e => {
+        const p = getProductBatchPrefix(e.product_id).replace('TEST', 'T');
+        batchCounts[p] = (batchCounts[p] || 0) + 1;
+      });
+      document.getElementById('topoOutputBreakdown').textContent = Object.entries(batchCounts).map(([k, v]) => `${k}:${v}`).join(' + ') || '-';
+
+      // Station KPIs
+      ['ST01', 'ST02', 'ST03'].forEach(st => {
+        const durations = events.filter(e => e.station_id === st).map(e => Number(e.duration_sec));
+        stationStatsCache[st] = computeDetailedStats(durations);
+      });
+
+      const means = [
+        { id: 'ST01', val: stationStatsCache.ST01.mean },
+        { id: 'ST02', val: stationStatsCache.ST02.mean },
+        { id: 'ST03', val: stationStatsCache.ST03.mean }
+      ].sort((a, b) => b.val - a.val);
+      const bottleneckId = means[0].id;
+      const fastestId = means[means.length - 1].id;
+
+      ['ST01', 'ST02', 'ST03'].forEach(st => {
+        const s = stationStatsCache[st];
+        const isBn = st === bottleneckId;
+        const isFast = st === fastestId;
+        document.getElementById(`topo${st[0] + st.slice(1).toLowerCase()}Mean`).textContent = `${s.mean.toFixed(2)}s`;
+        document.getElementById(`topo${st[0] + st.slice(1).toLowerCase()}Cv`).textContent = `${s.cv.toFixed(1)}%`;
+        document.getElementById(`topo${st[0] + st.slice(1).toLowerCase()}Count`).textContent = `${s.count} 組`;
+
+        const card = document.getElementById(`cardTopo${st[0] + st.slice(1).toLowerCase()}`);
+        const badge = document.getElementById(`badgeTopo${st[0] + st.slice(1).toLowerCase()}`);
+        if (isBn) {
+          card.className = 'col-span-2 rounded-2xl bg-slate-900 border-2 bottleneck-pulse p-4 relative';
+          badge.className = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40';
+          badge.textContent = '主要瓶頸站';
+        } else if (isFast) {
+          card.className = 'col-span-2 rounded-2xl bg-slate-900 border border-emerald-500/50 p-4 relative';
+          badge.className = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+          badge.textContent = '節拍最快站';
+        } else {
+          card.className = 'col-span-2 rounded-2xl bg-slate-900 border border-amber-500/60 p-4 relative';
+          badge.className = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40';
+          badge.textContent = s.cv > 35 ? '次要瓶頸/高CV' : '中間工站';
+        }
+      });
+
+      ['ST01', 'ST02', 'ST03'].forEach(st => {
+        const key = st[0] + st.slice(1).toLowerCase();
+        const slider = document.getElementById(`sim${key}Slider`);
+        const baseVal = stationStatsCache[st].mean || 10;
+        slider.max = Math.max(baseVal, 5).toFixed(2);
+        slider.value = baseVal.toFixed(2);
+        document.getElementById(`sim${key}BaseLabel`).textContent = `基準: ${baseVal.toFixed(2)}s`;
+      });
+
+      computedBatchAnalytics = computeTimeWeightedWipAnalytics(activeGroup);
+      const batchKeys = Object.keys(computedBatchAnalytics);
+      if (!batchKeys.includes(currentWipBatchMode) && currentWipBatchMode !== 'ALL') {
+        currentWipBatchMode = batchKeys[0] || 'ALL';
+      }
+      renderBatchSwitcher(batchKeys);
+
+      const batchSelect = document.getElementById('eventBatchFilter');
+      const prefixes = [...new Set(events.map(e => getProductBatchPrefix(e.product_id)))].sort();
+      batchSelect.innerHTML = `<option value="ALL">場次篩選：全部場次 (${events.length})</option>` +
+        prefixes.map(p => {
+          const cnt = events.filter(e => getProductBatchPrefix(e.product_id) === p).length;
+          return `<option value="${p}">${activeGroup.group_id}-${p.replace('TEST', 'T')} (${p}, ${cnt} 筆)</option>`;
+        }).join('');
+
+      const anomalies = analyzeAnomalies(activeGroup);
+      renderWipModule();
+      renderKpiSection(bottleneckId, fastestId);
+      updateSimulator();
+      renderProductWaitingTable();
+      renderBenchmarkTable();
+      renderDiagnosticsModule(anomalies, bottleneckId, fastestId);
+      renderEventsTable();
+    }
+
+    // =========================================================================
+    // 8. MODULE 2 RENDERING
+    // =========================================================================
+    function renderBatchSwitcher(batchKeys) {
+      const container = document.getElementById('batchSwitcherContainer');
+      const items = [...batchKeys, 'ALL'];
+      container.innerHTML = items.map(k => {
+        const label = k === 'ALL' ? '全部場次對比' : `${k} 批次`;
+        const activeClass = k === currentWipBatchMode
+          ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500 text-slate-950 transition cursor-pointer'
+          : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+        return `<button onclick="setWipBatchMode('${k}')" class="${activeClass}">${label}</button>`;
+      }).join('');
+    }
+
+    function setWipBatchMode(mode) {
+      currentWipBatchMode = mode;
+      renderBatchSwitcher(Object.keys(computedBatchAnalytics));
+      renderWipModule();
+    }
+
+    function toggleWipCalcTable() {
+      const wrapper = document.getElementById('wipCalcTableWrapper');
+      const label = document.getElementById('toggleWipTableLabel');
+      const isHidden = wrapper.classList.contains('hidden');
+      wrapper.classList.toggle('hidden', !isHidden);
+      label.textContent = isHidden ? '收合逐筆組·秒計算明細表' : '展開逐筆組·秒計算明細表';
+    }
+
+    function renderWipModule() {
+      const keys = Object.keys(computedBatchAnalytics);
+      if (keys.length === 0) return;
+
+      const cardsContainer = document.getElementById('timeWeightedWipCards');
+
+      if (currentWipBatchMode === 'ALL') {
+        document.getElementById('wipChartTitle').textContent = `全部場次對比（${keys.join(' vs. ')} 站間合計 WIP 階梯對照）`;
+        cardsContainer.innerHTML = keys.map((k, idx) => {
+          const b = computedBatchAnalytics[k];
+          const borderColors = ['border-cyan-500/35', 'border-amber-500/35', 'border-indigo-500/35'];
+          const titleColors = ['text-cyan-300', 'text-amber-300', 'text-indigo-300'];
+          return `
+            <div class="glass-card rounded-2xl p-4 border ${borderColors[idx % 3]}">
+              <div class="flex justify-between items-center mb-1.5">
+                <span class="text-xs font-bold ${titleColors[idx % 3]}">${b.flowKey} 整體站間平均 WIP</span>
+                <span class="font-mono text-[11px] text-slate-400">Makespan ${b.makespanSec.toFixed(2)}s</span>
+              </div>
+              <div class="text-2xl font-mono font-bold text-white">${b.avgTotalWip.toFixed(3)} <span class="text-xs font-normal text-slate-400">組</span></div>
+              <div class="mt-2 text-[11px] font-mono text-slate-300 flex justify-between border-t border-slate-800 pt-1.5">
+                <span>B1: ${b.avgWipB1.toFixed(3)} 組 (缺料 ${b.zeroPctB1}%)</span>
+                <span>B2: ${b.avgWipB2.toFixed(3)} 組 (產出 ${b.outputUnits} 組)</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        const b = computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[keys[0]];
+        document.getElementById('wipChartTitle').textContent = `${b.flowKey} 站間緩衝區在製品階梯時序圖（Makespan ${b.makespanSec.toFixed(3)}s）`;
+        cardsContainer.innerHTML = `
+          <div class="glass-card rounded-2xl p-4 border border-cyan-500/40">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold text-cyan-300">ST01_ST02 (Buffer 1) 時間加權平均 WIP</span>
+              <span class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono text-[10px]">累計 ${b.areaB1.toFixed(2)} 組·秒</span>
+            </div>
+            <div class="flex items-baseline gap-2 my-1">
+              <span class="text-2xl font-mono font-bold text-white">${b.avgWipB1.toFixed(3)}</span>
+              <span class="text-xs text-slate-400">組</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-300 border-t border-slate-800 pt-2 mt-1">
+              <div>零水位缺料：<span class="text-rose-300 font-bold">${b.zeroTimeB1.toFixed(2)}s (${b.zeroPctB1}%)</span></div>
+              <div class="text-right">結束水位：<span class="${b.endWipB1 > 0 ? 'text-amber-300' : 'text-emerald-300'} font-bold">殘留 ${b.endWipB1} 組</span></div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 border border-amber-500/40">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold text-amber-300">ST02_ST03 (Buffer 2) 時間加權平均 WIP</span>
+              <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-mono text-[10px]">累計 ${b.areaB2.toFixed(2)} 組·秒</span>
+            </div>
+            <div class="flex items-baseline gap-2 my-1">
+              <span class="text-2xl font-mono font-bold text-white">${b.avgWipB2.toFixed(3)}</span>
+              <span class="text-xs text-slate-400">組</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-300 border-t border-slate-800 pt-2 mt-1">
+              <div>零水位缺料：<span class="text-cyan-300 font-bold">${b.zeroTimeB2.toFixed(2)}s (${b.zeroPctB2}%)</span></div>
+              <div class="text-right">結束水位：<span class="${b.endWipB2 > 0 ? 'text-amber-300' : 'text-emerald-300'} font-bold">殘留 ${b.endWipB2} 組</span></div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 border border-indigo-500/40">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold text-indigo-300">${b.flowKey} 整體站間平均 WIP (Total L_buf)</span>
+              <span class="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 font-mono text-[10px]">Makespan ${b.makespanSec.toFixed(3)}s</span>
+            </div>
+            <div class="flex items-baseline gap-2 my-1">
+              <span class="text-2xl font-mono font-bold text-indigo-300">${b.avgTotalWip.toFixed(3)}</span>
+              <span class="text-xs text-slate-400">組 (B1 + B2)</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-300 border-t border-slate-800 pt-2 mt-1">
+              <div>系統 CT：<span class="text-white font-bold">${b.systemCt.toFixed(2)}s/組</span></div>
+              <div class="text-right">產出組數：<span class="text-emerald-300 font-bold">${b.outputUnits} 組</span></div>
+            </div>
+          </div>
+        `;
+      }
+
+      renderWipStepChart();
+      renderWipCalcDetailTable();
+    }
+
+    function renderWipStepChart() {
+      const ctx = document.getElementById('wipTimelineChart').getContext('2d');
+      if (wipChartInstance) wipChartInstance.destroy();
+
+      const keys = Object.keys(computedBatchAnalytics);
+      let datasets = [];
+
+      if (currentWipBatchMode === 'ALL') {
+        const palette = [
+          { border: '#06b6d4', bg: 'rgba(6, 182, 212, 0.12)' },
+          { border: '#f59e0b', bg: 'rgba(245, 158, 11, 0.12)' },
+          { border: '#a855f7', bg: 'rgba(168, 85, 247, 0.12)' }
+        ];
+        datasets = keys.map((k, idx) => {
+          const b = computedBatchAnalytics[k];
+          const c = palette[idx % palette.length];
+          return {
+            label: `${b.flowKey} 合計站間 WIP (B1+B2)`,
+            data: b.steps.map(s => ({ x: s.elapsedSec, y: s.totalWip })),
+            borderColor: c.border,
+            backgroundColor: c.bg,
+            borderWidth: 2.5,
+            stepped: 'after',
+            fill: true,
+            pointRadius: 3
+          };
+        });
+      } else {
+        const b = computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[keys[0]];
+        datasets = [
+          {
+            label: 'ST01_ST02 緩衝區 (Buffer 1, 組)',
+            data: b.steps.map(s => ({ x: s.elapsedSec, y: s.b1After, meta: s })),
+            borderColor: '#06b6d4',
+            backgroundColor: 'rgba(6, 182, 212, 0.15)',
+            borderWidth: 2.5,
+            stepped: 'after',
+            fill: true,
+            pointRadius: 3.5,
+            pointBackgroundColor: '#06b6d4'
+          },
+          {
+            label: 'ST02_ST03 緩衝區 (Buffer 2, 組)',
+            data: b.steps.map(s => ({ x: s.elapsedSec, y: s.b2After, meta: s })),
+            borderColor: '#f59e0b',
+            backgroundColor: 'rgba(245, 158, 11, 0.14)',
+            borderWidth: 2.5,
+            stepped: 'after',
+            fill: true,
+            pointRadius: 3.5,
+            pointBackgroundColor: '#f59e0b'
+          }
+        ];
+      }
+
+      wipChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: { datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'nearest', axis: 'x', intersect: false },
+          plugins: {
+            legend: { labels: { color: '#cbd5e1', font: { family: 'Inter, Noto Sans TC', size: 12 } } },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.96)',
+              titleColor: '#f8fafc',
+              bodyColor: '#e2e8f0',
+              borderColor: '#334155',
+              borderWidth: 1,
+              callbacks: {
+                title: (items) => `累計時間：${Number(items[0].parsed.x).toFixed(3)} 秒`,
+                afterBody: (items) => {
+                  const raw = items[0].raw;
+                  if (raw && raw.meta) {
+                    return [
+                      `事件時鐘：${raw.meta.clock}`,
+                      `觸發事件：${raw.meta.eventType} (${raw.meta.bufferId})`,
+                      `區間持續：${raw.meta.dtSec}s`
+                    ];
+                  }
+                  return '';
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: 'linear',
+              min: 0,
+              title: { display: true, text: '場次累計秒數 Elapsed Time (sec)', color: '#94a3b8', font: { size: 11 } },
+              ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 } },
+              grid: { color: 'rgba(51, 65, 85, 0.35)' }
+            },
+            y: {
+              min: 0,
+              suggestedMax: 3,
+              title: { display: true, text: '緩衝區在庫組數 WIP (Units)', color: '#94a3b8', font: { size: 11 } },
+              ticks: { stepSize: 1, color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 } },
+              grid: { color: 'rgba(51, 65, 85, 0.35)' }
+            }
+          }
+        }
+      });
+    }
+
+    function renderWipCalcDetailTable() {
+      const keys = Object.keys(computedBatchAnalytics);
+      const rows = currentWipBatchMode === 'ALL'
+        ? keys.flatMap(k => computedBatchAnalytics[k].steps)
+        : (computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[keys[0]]).steps;
+
+      document.getElementById('wipCalcTableBody').innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="py-2 px-3 font-bold text-cyan-300">${r.flowKey}</td>
+          <td class="py-2 px-3 text-slate-300">${r.clock}</td>
+          <td class="py-2 px-3 text-right text-white font-semibold">${r.elapsedSec.toFixed(3)}</td>
+          <td class="py-2 px-3 text-slate-300">${r.eventType}</td>
+          <td class="py-2 px-3 text-slate-400">${r.bufferId}</td>
+          <td class="py-2 px-3 text-center text-cyan-300">${r.b1Before} → ${r.b1After}</td>
+          <td class="py-2 px-3 text-center text-amber-300">${r.b2Before} → ${r.b2After}</td>
+          <td class="py-2 px-3 text-right font-bold text-white">${r.totalWip}</td>
+          <td class="py-2 px-3 text-right text-slate-300">${r.dtSec.toFixed(3)}</td>
+          <td class="py-2 px-3 text-right text-cyan-200">${r.areaB1.toFixed(2)}</td>
+          <td class="py-2 px-3 text-right text-amber-200">${r.areaB2.toFixed(2)}</td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 9. MODULE 3 & 4 & 5 RENDERING
+    // =========================================================================
+    function renderKpiSection(bottleneckId, fastestId) {
+      const totalN = stationStatsCache.ST01.count + stationStatsCache.ST02.count + stationStatsCache.ST03.count;
+      document.getElementById('kpiTotalSampleBadge').textContent = `n = ${totalN} 筆作業`;
+
+      const rows = ['ST01', 'ST02', 'ST03'].map(id => {
+        const stats = stationStatsCache[id];
+        let badge = '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-sans text-[11px] font-semibold">中間平衡站</span>';
+        if (id === bottleneckId) {
+          badge = '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-sans text-[11px] font-semibold">主要瓶頸站</span>';
+        } else if (id === fastestId) {
+          badge = '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-sans text-[11px] font-semibold">節拍最快站</span>';
+        }
+        return { id, stats, badge };
+      });
+
+      document.getElementById('kpiTableBody').innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="py-3 px-3 font-bold text-white">${r.id}</td>
+          <td class="py-3 px-3 text-center text-slate-300">${r.stats.count}</td>
+          <td class="py-3 px-3 text-right font-bold text-cyan-300">${r.stats.mean.toFixed(2)}s</td>
+          <td class="py-3 px-3 text-right text-slate-200">${r.stats.median.toFixed(2)}s</td>
+          <td class="py-3 px-3 text-right text-slate-300">${r.stats.min.toFixed(2)}s ~ ${r.stats.max.toFixed(2)}s</td>
+          <td class="py-3 px-3 text-right font-semibold ${r.stats.cv > 35 ? 'text-amber-300' : 'text-slate-200'}">${r.stats.sd.toFixed(2)}s / ${r.stats.cv.toFixed(1)}%</td>
+          <td class="py-3 px-3">${r.badge}</td>
+        </tr>
+      `).join('');
+
+      const ctx = document.getElementById('stationKpiChart').getContext('2d');
+      if (kpiChartInstance) kpiChartInstance.destroy();
+
+      kpiChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['ST01', 'ST02', 'ST03'],
+          datasets: [
+            { label: '最短 CT (s)', data: [stationStatsCache.ST01.min, stationStatsCache.ST02.min, stationStatsCache.ST03.min], backgroundColor: 'rgba(16, 185, 129, 0.75)', borderRadius: 5 },
+            { label: '中位數 Median (s)', data: [stationStatsCache.ST01.median, stationStatsCache.ST02.median, stationStatsCache.ST03.median], backgroundColor: 'rgba(99, 102, 241, 0.8)', borderRadius: 5 },
+            { label: '平均 Mean CT (s)', data: [stationStatsCache.ST01.mean, stationStatsCache.ST02.mean, stationStatsCache.ST03.mean], backgroundColor: 'rgba(6, 182, 212, 0.88)', borderRadius: 5 },
+            { label: '最長 CT (s)', data: [stationStatsCache.ST01.max, stationStatsCache.ST02.max, stationStatsCache.ST03.max], backgroundColor: 'rgba(244, 63, 94, 0.75)', borderRadius: 5 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { family: 'Inter, Noto Sans TC', size: 11 } } } },
+          scales: {
+            x: { ticks: { color: '#cbd5e1', font: { size: 11 } }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 } }, grid: { color: 'rgba(51, 65, 85, 0.35)' } }
+          }
+        }
+      });
+    }
+
+    function renderProductWaitingTable() {
+      const events = [...(activeGroup.ta1_events || [])].sort(
+        (a, b) => new Date(a.start_time) - new Date(b.start_time)
+      );
+      const productIds = [];
+      events.forEach(e => {
+        if (!productIds.includes(e.product_id)) productIds.push(e.product_id);
+      });
+      productIds.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+      document.getElementById('productCountBadge').textContent = `${productIds.length} 件追蹤`;
+
+      const tbody = document.getElementById('productFlowTableBody');
+      tbody.innerHTML = productIds.map(pid => {
+        const pEvents = events.filter(e => e.product_id === pid);
+        const st1 = pEvents.find(e => e.station_id === 'ST01');
+        const st2 = pEvents.find(e => e.station_id === 'ST02');
+        const st3 = pEvents.find(e => e.station_id === 'ST03');
+
+        const pathTaken = [...pEvents]
+          .sort((a, b) => new Date(a.start_time) - new Date(b.start_time))
+          .map(e => e.station_id)
+          .join('→');
+
+        let waitB1Str = '-';
+        let waitB2Str = '-';
+        let waitB1Class = 'text-slate-400';
+        let waitB2Class = 'text-slate-400';
+        let w1 = null;
+
+        if (st1 && st2) {
+          w1 = (new Date(st2.start_time).getTime() - new Date(st1.finish_time).getTime()) / 1000;
+          waitB1Str = `${w1.toFixed(2)}s`;
+          waitB1Class = w1 < 0 ? 'text-rose-400 font-bold' : (w1 > 15 ? 'text-amber-300 font-bold' : 'text-cyan-300');
+        }
+        if (st2 && st3) {
+          const w2 = (new Date(st3.start_time).getTime() - new Date(st2.finish_time).getTime()) / 1000;
+          waitB2Str = `${w2.toFixed(2)}s`;
+          waitB2Class = w2 > 20 ? 'text-amber-300 font-bold' : 'text-cyan-300';
+        }
+
+        let noteHtml = '<span class="text-emerald-300 font-sans">正常完成全站</span>';
+        let rowBg = 'hover:bg-slate-800/40';
+        if (w1 !== null && w1 < 0) {
+          noteHtml = '<span class="text-rose-300 font-sans font-semibold">⚠ 逆序刷碼致負等待</span>';
+          rowBg = 'bg-rose-950/15 hover:bg-rose-950/25';
+        } else if (!st1 && st2 && st3) {
+          noteHtml = '<span class="text-indigo-300 font-sans">期初在製品 (ST02→ST03)</span>';
+        } else if (!st1 && !st2 && st3) {
+          noteHtml = '<span class="text-indigo-300 font-sans">期初在製品 (僅走 ST03)</span>';
+        } else if (!st3) {
+          noteHtml = '<span class="text-amber-300 font-sans font-semibold">⚠ 未閉環滯留半成品</span>';
+          rowBg = 'bg-amber-950/15 hover:bg-amber-950/25';
+        }
+
+        return `
+          <tr class="${rowBg}">
+            <td class="py-2 px-2.5 font-bold text-white">${pid}</td>
+            <td class="py-2 px-2.5 text-slate-300">${pathTaken}</td>
+            <td class="py-2 px-2.5 text-right ${waitB1Class}">${waitB1Str}</td>
+            <td class="py-2 px-2.5 text-right ${waitB2Class}">${waitB2Str}</td>
+            <td class="py-2 px-2.5">${noteHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderBenchmarkTable() {
+      const keys = Object.keys(computedBatchAnalytics);
+      const g22t3 = G22_BENCHMARKS['G22-T3'];
+      const g22t4 = G22_BENCHMARKS['G22-T4'];
+
+      document.getElementById('benchmarkHeaderBadge').textContent = `${activeGroup.group_id} vs. G22 基準`;
+
+      const b1 = stationStatsCache.ST01.mean;
+      const b2 = stationStatsCache.ST02.mean;
+      const b3 = stationStatsCache.ST03.mean;
+      const maxB = Math.max(b1, b2, b3);
+      const groupBalance = maxB > 0 ? (((b1 + b2 + b3) / (3 * maxB)) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('benchmarkTableHead').innerHTML = `
+        <tr class="bg-slate-900 text-slate-400 border-b border-slate-800">
+          <th class="py-2.5 px-2.5">績效指標 (IE Lean)</th>
+          ${keys.map(k => `<th class="py-2.5 px-2.5 text-right text-cyan-300">${k}</th>`).join('')}
+          <th class="py-2.5 px-2.5 text-right text-slate-300">G22-T3 (基準)</th>
+          <th class="py-2.5 px-2.5 text-right text-slate-300">G22-T4 (基準)</th>
+        </tr>
+      `;
+
+      const metricDefs = [
+        { label: '場次總耗時 Makespan (s)', fn: b => `${b.makespanSec.toFixed(2)}s`, g3: `${g22t3.makespan.toFixed(2)}s`, g4: `${g22t4.makespan.toFixed(2)}s` },
+        { label: '終點產出組數 Output (組)', fn: b => `${b.outputUnits} 組`, g3: `${g22t3.outputCount} 組`, g4: `${g22t4.outputCount} 組` },
+        { label: '系統週期時間 CT (Makespan/產出)', fn: b => `<span class="text-emerald-300 font-bold">${b.systemCt.toFixed(2)}s/組</span>`, g3: `${g22t3.systemCt.toFixed(2)}s/組`, g4: `${g22t4.systemCt.toFixed(2)}s/組` },
+        { label: '平均產出率 λ = 1/CT (組/秒)', fn: b => `${b.lambda.toFixed(4)}`, g3: `${g22t3.lambda.toFixed(4)}`, g4: `${g22t4.lambda.toFixed(4)}` },
+        { label: '站間平均 WIP (L = B1+B2)', fn: b => `<span class="text-cyan-300 font-bold">${b.avgTotalWip.toFixed(3)} 組</span>`, g3: `${g22t3.avgTotalWip.toFixed(3)} 組`, g4: `${g22t4.avgTotalWip.toFixed(3)} 組` },
+        { label: "Little's Law 推算停留 W = L/λ", fn: b => `${b.littlesW.toFixed(2)}s`, g3: `${(g22t3.avgTotalWip / g22t3.lambda).toFixed(2)}s`, g4: `${(g22t4.avgTotalWip / g22t4.lambda).toFixed(2)}s` },
+        { label: '產線平衡率 Line Balance (%)', fn: () => `${groupBalance}%`, g3: `${g22t3.lineBalance.toFixed(1)}%`, g4: `${g22t4.lineBalance.toFixed(1)}%` }
+      ];
+
+      document.getElementById('benchmarkTableBody').innerHTML = metricDefs.map(m => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="py-2 px-2.5 text-slate-300 font-sans">${m.label}</td>
+          ${keys.map(k => `<td class="py-2 px-2.5 text-right text-slate-200">${m.fn(computedBatchAnalytics[k])}</td>`).join('')}
+          <td class="py-2 px-2.5 text-right text-slate-400">${m.g3}</td>
+          <td class="py-2 px-2.5 text-right text-slate-400">${m.g4}</td>
+        </tr>
+      `).join('');
+
+      if (keys.length > 0) {
+        const bestBatch = keys
+          .map(k => computedBatchAnalytics[k])
+          .filter(b => b.outputUnits > 0)
+          .sort((a, b) => a.systemCt - b.systemCt)[0];
+        if (bestBatch) {
+          document.getElementById('littlesLawConclusionBox').innerHTML = `
+            <span class="font-bold text-cyan-300">Little's Law 診斷結論：</span>
+            ${activeGroup.group_id} 最佳場次 <span class="font-mono text-white font-bold">${bestBatch.flowKey}</span> 系統週期時間僅 <span class="font-mono text-emerald-300 font-bold">${bestBatch.systemCt.toFixed(2)}s/組</span>（產出率 <span class="font-mono">λ = ${bestBatch.lambda.toFixed(4)} 組/s</span>），站間時間加權平均 WIP 為 <span class="font-mono text-cyan-300 font-bold">${bestBatch.avgTotalWip.toFixed(3)} 組</span>，推算緩衝區平均停留時間 <span class="font-mono text-amber-300">W = L/λ = ${bestBatch.littlesW.toFixed(2)}s</span>。
+          `;
+        }
+      }
+    }
+
+    function updateSimulator() {
+      const base1 = stationStatsCache.ST01.mean || 10;
+      const base2 = stationStatsCache.ST02.mean || 10;
+      const base3 = stationStatsCache.ST03.mean || 10;
+
+      const new1 = Number(document.getElementById('simSt01Slider').value);
+      const new2 = Number(document.getElementById('simSt02Slider').value);
+      const new3 = Number(document.getElementById('simSt03Slider').value);
+
+      document.getElementById('simSt01NewCt').textContent = `${new1.toFixed(2)}s`;
+      document.getElementById('simSt01Pct').textContent = `${base1 > 0 ? Math.round(((new1 - base1) / base1) * 100) : 0}%`;
+      document.getElementById('simSt02NewCt').textContent = `${new2.toFixed(2)}s`;
+      document.getElementById('simSt02Pct').textContent = `${base2 > 0 ? Math.round(((new2 - base2) / base2) * 100) : 0}%`;
+      document.getElementById('simSt03NewCt').textContent = `${new3.toFixed(2)}s`;
+      document.getElementById('simSt03Pct').textContent = `${base3 > 0 ? Math.round(((new3 - base3) / base3) * 100) : 0}%`;
+
+      const baseMax = Math.max(base1, base2, base3);
+      const baseBalance = baseMax > 0 ? ((base1 + base2 + base3) / (3 * baseMax)) * 100 : 0;
+      const baseUph = baseMax > 0 ? 3600 / baseMax : 0;
+
+      const stations = [
+        { name: 'ST01', ct: new1 },
+        { name: 'ST02', ct: new2 },
+        { name: 'ST03', ct: new3 }
+      ];
+      const bottleneck = stations.reduce((maxSt, cur) => (cur.ct > maxSt.ct ? cur : maxSt), stations[0]);
+      const simBalance = bottleneck.ct > 0 ? ((new1 + new2 + new3) / (3 * bottleneck.ct)) * 100 : 0;
+      const simUph = bottleneck.ct > 0 ? 3600 / bottleneck.ct : 0;
+      const uphGainPct = baseUph > 0 ? ((simUph - baseUph) / baseUph) * 100 : 0;
+      const batchSavedSec = Math.max(0, (baseMax - bottleneck.ct) * 10);
+
+      document.getElementById('simBottleneckCt').textContent = `${bottleneck.ct.toFixed(2)}s`;
+      document.getElementById('simNewBottleneckTag').textContent = `(${bottleneck.name})`;
+      document.getElementById('simBalanceEff').textContent = `${simBalance.toFixed(1)}%`;
+      document.getElementById('simBalanceDelta').textContent = `(基準 ${baseBalance.toFixed(1)}%)`;
+      document.getElementById('simThroughput').textContent = `${simUph.toFixed(1)} UPH`;
+      document.getElementById('simThroughputGain').textContent = `${uphGainPct >= 0 ? '+' : ''}${uphGainPct.toFixed(1)}%`;
+      document.getElementById('simBatchSavedSec').textContent = `${batchSavedSec.toFixed(2)}s`;
+    }
+
+    function resetSimulator() {
+      ['ST01', 'ST02', 'ST03'].forEach(st => {
+        const key = st[0] + st.slice(1).toLowerCase();
+        document.getElementById(`sim${key}Slider`).value = (stationStatsCache[st].mean || 10).toFixed(2);
+      });
+      updateSimulator();
+      showToast(`已重設為 ${activeGroup.group_id} 產線基準工時參數`, 'info');
+    }
+
+    function renderDiagnosticsModule(anomalies, bottleneckId, fastestId) {
+      const container = document.getElementById('diagnosticsCardsContainer');
+      const cards = [];
+
+      if (anomalies.reverseProducts.length > 0) {
+        cards.push(`
+          <div class="glass-card rounded-2xl p-5 border-l-4 border-l-rose-500">
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-rose-500/25 text-rose-300 border border-rose-500/40">嚴重｜CRITICAL</span>
+                <h3 class="text-sm font-bold text-white">製程逆序刷碼異常（Routing Sequence Violation）</h3>
+              </div>
+              <span class="text-xs font-mono text-rose-400">${anomalies.reverseProducts.join(', ')}</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              <strong>證據數據：</strong>產品 <span class="font-mono text-rose-300">${anomalies.reverseProducts.join('、')}</span> 在下游工站提前刷碼開工後才於上游補刷，違反 <span class="font-mono">ST01→ST02→ST03</span> 工藝路線。<br>
+              <strong class="text-cyan-300">改善對策：</strong>在 MES 刷碼端啟用「上游工站完工齊套檢核鎖定」，未取得上游完工狀態前禁止下游開工掃描。
+            </p>
+          </div>
+        `);
+      } else {
+        cards.push(`
+          <div class="glass-card rounded-2xl p-5 border-l-4 border-l-emerald-500">
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-emerald-500/25 text-emerald-300 border border-emerald-500/40">良好｜HEALTHY</span>
+                <h3 class="text-sm font-bold text-white">工藝路線零逆序＆單件流節拍高度同步（One-Piece Flow）</h3>
+              </div>
+              <span class="text-xs font-mono text-emerald-400">逆序事件 = 0 筆</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              <strong>證據數據：</strong><span class="font-mono text-white">${activeGroup.group_id}</span> 所有追蹤件均嚴格遵循 <span class="font-mono text-cyan-300">ST01 → ST02 → ST03</span> 順序流轉；<span class="font-mono">${bottleneckId}</span>（${stationStatsCache[bottleneckId].mean.toFixed(2)}s）與 <span class="font-mono">${fastestId}</span>（${stationStatsCache[fastestId].mean.toFixed(2)}s）節拍高度平衡。<br>
+              <strong class="text-cyan-300">持續精進：</strong>維持標準作業節拍，進一步消除站間微小等待延遲。
+            </p>
+          </div>
+        `);
+      }
+
+      if (anomalies.unclosedProducts.length > 0) {
+        cards.push(`
+          <div class="glass-card rounded-2xl p-5 border-l-4 border-l-amber-500">
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-amber-500/25 text-amber-300 border border-amber-500/40">高風險｜HIGH</span>
+                <h3 class="text-sm font-bold text-white">跨批次在製品滯留未閉環（Unclosed Residual WIP）</h3>
+              </div>
+              <span class="text-xs font-mono text-amber-400">未閉環 ${anomalies.unclosedProducts.length} 件</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              <strong>證據數據：</strong>偵測到 <span class="font-mono text-amber-300">${anomalies.unclosedProducts.join(', ')}</span> 尚未完成終點站 <span class="font-mono">ST03</span> 批次即已結案，導致站間緩衝區殘留未消化半成品。<br>
+              <strong class="text-cyan-300">改善對策：</strong>設定生產批次結案防呆規則（Batch Close Gate），系統偵測站間 Buffer WIP &gt; 0 時發出清線提醒。
+            </p>
+          </div>
+        `);
+      } else {
+        cards.push(`
+          <div class="glass-card rounded-2xl p-5 border-l-4 border-l-emerald-500">
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-emerald-500/25 text-emerald-300 border border-emerald-500/40">良好｜CLEARED</span>
+                <h3 class="text-sm font-bold text-white">全批次生產閉環與清線完整（100% Line Clearance）</h3>
+              </div>
+              <span class="text-xs font-mono text-emerald-400">結案殘留 WIP = 0</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              <strong>證據數據：</strong>所有投料產品均已完成 <span class="font-mono text-emerald-300">ST01 → ST02 → ST03</span> 全站作業並順利出站，各批次結案時緩衝區水位均完整歸零。<br>
+              <strong class="text-cyan-300">持續精進：</strong>可將此清線檢核機制納為標準換線（SMED）檢查點。
+            </p>
+          </div>
+        `);
+      }
+
+      const bnStats = stationStatsCache[bottleneckId];
+      const maxCv = Math.max(stationStatsCache.ST01.cv, stationStatsCache.ST02.cv, stationStatsCache.ST03.cv);
+      const isHighCv = maxCv > 35;
+      cards.push(`
+        <div class="glass-card rounded-2xl p-5 border-l-4 ${isHighCv ? 'border-l-orange-500' : 'border-l-indigo-500'}">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded ${isHighCv ? 'bg-orange-500/25 text-orange-300 border-orange-500/40' : 'bg-indigo-500/25 text-indigo-300 border-indigo-500/40'} border">${isHighCv ? '高風險｜HIGH' : '中低風險｜STABLE'}</span>
+              <h3 class="text-sm font-bold text-white">瓶頸工站節拍與作業變異度診斷（Bottleneck & CV%）</h3>
+            </div>
+            <span class="text-xs font-mono text-indigo-300">最高 CV = ${maxCv.toFixed(1)}%</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            <strong>證據數據：</strong>目前主要瓶頸站為 <span class="font-mono text-rose-300">${bottleneckId}</span>（平均 CT <span class="font-mono text-white">${bnStats.mean.toFixed(2)}s</span>），全線最大變異係數 CV% 為 <span class="font-mono text-white">${maxCv.toFixed(1)}%</span>。<br>
+            <strong class="text-cyan-300">改善對策：</strong>透過標準作業指導書（SOP）減少個別組件組裝時間離散度，並利用「What-If 瓶頸改善模擬器」評估效益。
+          </p>
+        </div>
+      `);
+
+      cards.push(`
+        <div class="glass-card rounded-2xl p-5 border-l-4 border-l-cyan-500">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-cyan-500/25 text-cyan-300 border border-cyan-500/40">資料治理｜DATA QA</span>
+              <h3 class="text-sm font-bold text-white">五張表結構欄位與時序資料品質檢核（Telemetry Audit）</h3>
+            </div>
+            <span class="text-xs font-mono text-cyan-400">WIP=9999 (${anomalies.wip9999Count}筆)</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            <strong>證據數據：</strong><span class="font-mono">ta1_events</span> 首站 <span class="font-mono">wip_before_start</span> 填入 <span class="font-mono text-rose-300">9999</span> 佔位碼共 <span class="font-mono text-white">${anomalies.wip9999Count}</span> 筆${anomalies.duplicateTimelineCount > 0 ? `；另偵測到 <span class="font-mono">ta5_wip_timeline</span> 存在 <span class="font-mono text-amber-300">${anomalies.duplicateTimelineCount}</span> 筆重複觸發紀錄（同一事件寫入兩次），建議於資料庫層增加唯一鍵約束` : ''}。<br>
+            <strong class="text-cyan-300">改善對策：</strong>將起點站初始 WIP 規範為 <span class="font-mono">NULL</span> 避免統計污染，並確保資料庫寫入 Trigger 具冪等性（Idempotency）。
+          </p>
+        </div>
+      `);
+
+      container.innerHTML = cards.join('');
+    }
+
+    function renderEventsTable() {
+      const events = [...(activeGroup.ta1_events || [])].sort(
+        (a, b) => new Date(a.start_time) - new Date(b.start_time)
+      );
+      const batchFilter = document.getElementById('eventBatchFilter').value;
+      const stationFilter = document.getElementById('eventStationFilter').value;
+
+      const filtered = events.filter(ev => {
+        const matchBatch = batchFilter === 'ALL' || getProductBatchPrefix(ev.product_id) === batchFilter;
+        const matchStation = stationFilter === 'ALL' || ev.station_id === stationFilter;
+        return matchBatch && matchStation;
+      });
+
+      document.getElementById('eventCountLabel').textContent = filtered.length;
+      const maxDur = Math.max(...events.map(e => Number(e.duration_sec)), 20);
+
+      const tbody = document.getElementById('eventsTableBody');
+      tbody.innerHTML = filtered.map((ev, idx) => {
+        const isReverse = reverseEventIdsGlobal.has(ev.id);
+        const isWip9999 = ev.wip_before_start === 9999;
+        const isUnclosed = unclosedProductIdsGlobal.has(ev.product_id);
+        const prefix = getProductBatchPrefix(ev.product_id);
+        const batchLabel = `${activeGroup.group_id}-${prefix.replace('TEST', 'T')}`;
+        const durPct = Math.min(100, Math.round((Number(ev.duration_sec) / maxDur) * 100));
+
+        const stationBadge = {
+          ST01: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+          ST02: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+          ST03: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+        }[ev.station_id] || 'bg-slate-700 text-slate-200';
+
+        const barColor = Number(ev.duration_sec) >= 20 ? 'bg-rose-500' : (Number(ev.duration_sec) >= 13 ? 'bg-amber-400' : 'bg-cyan-400');
+
+        let rowHighlight = 'hover:bg-slate-800/40';
+        if (isReverse) rowHighlight = 'bg-purple-950/25 hover:bg-purple-950/35';
+        else if (isUnclosed) rowHighlight = 'bg-amber-950/20 hover:bg-amber-950/30';
+
+        let tagsHtml = `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px]">${ev.status}</span>`;
+        if (isReverse) tagsHtml += ` <span class="px-1.5 py-0.5 rounded bg-purple-500/25 text-purple-200 border border-purple-500/50 text-[10px] font-sans font-semibold">⚠ 逆序作業</span>`;
+        if (isUnclosed) tagsHtml += ` <span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-500/50 text-[10px] font-sans font-semibold">⚠ 未閉環滯留件</span>`;
+        if (isWip9999) tagsHtml += ` <span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/35 text-[10px] font-sans">起點佔位碼 WIP=9999</span>`;
+
+        return `
+          <tr class="transition ${rowHighlight}">
+            <td class="py-2.5 px-3 text-slate-500">${idx + 1}</td>
+            <td class="py-2.5 px-3 text-cyan-300 font-semibold">${batchLabel}</td>
+            <td class="py-2.5 px-3 font-bold text-white">${ev.product_id}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded border text-[11px] font-bold ${stationBadge}">${ev.station_id}</span></td>
+            <td class="py-2.5 px-3 text-slate-300">${formatClock(ev.start_time, ev.start_clock)}</td>
+            <td class="py-2.5 px-3 text-slate-300">${formatClock(ev.finish_time, ev.finish_clock)}</td>
+            <td class="py-2.5 px-3">
+              <div class="flex items-center gap-2">
+                <span class="w-12 text-right font-bold text-white">${Number(ev.duration_sec).toFixed(1)}s</span>
+                <div class="w-16 h-2 bg-slate-800 rounded-full overflow-hidden hidden sm:block">
+                  <div class="h-full ${barColor} rounded-full" style="width: ${durPct}%"></div>
+                </div>
+              </div>
+            </td>
+            <td class="py-2.5 px-3 text-slate-300">
+              <span class="${isWip9999 ? 'text-rose-400 font-bold' : 'text-slate-300'}">${ev.wip_before_start}</span>
+              <span class="text-slate-500 mx-1">→</span>
+              <span class="text-cyan-300 font-semibold">${ev.wip_after_finish}</span>
+            </td>
+            <td class="py-2.5 px-3 flex flex-wrap gap-1">${tagsHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 10. MODAL & LOCAL JSON FALLBACK HANDLERS
+    // =========================================================================
+    function openJsonModal() {
+      document.getElementById('cfgSupabaseUrl').value = window.APP_CONFIG.SUPABASE_URL;
+      document.getElementById('cfgSupabaseKey').value = window.APP_CONFIG.SUPABASE_KEY;
+      const modal = document.getElementById('jsonModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeJsonModal() {
+      const modal = document.getElementById('jsonModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        document.getElementById('jsonTextarea').value = e.target.result;
+        applyPastedJson();
+      };
+      reader.readAsText(file);
+    }
+
+    function applyPastedJson() {
+      const raw = document.getElementById('jsonTextarea').value.trim();
+      if (!raw) {
+        showToast('請先選擇檔案或貼上 JSON 內容', 'error');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.groups && Array.isArray(parsed.ta1_events)) {
+          const gid = parsed.metadata?.group_id || parsed.ta1_events[0]?.group_id || 'GROUP';
+          currentDb = {
+            relay_schema_version: parsed.metadata?.relay_schema_version || '3.0',
+            groups: {
+              [gid]: {
+                group_id: gid,
+                timezone: parsed.metadata?.timezone || 'Asia/Taipei (UTC+8)',
+                exported_at: parsed.metadata?.exported_at || new Date().toISOString(),
+                ...parsed
+              }
+            }
+          };
+        } else if (parsed.groups && Object.keys(parsed.groups).length > 0) {
+          currentDb = parsed;
+        } else {
+          throw new Error('無法識別的 JSON 格式（缺少 groups 或 ta1_events 陣列）');
+        }
+
+        cloudSnapshot = null;
+        currentWipBatchMode = '';
+        updateCloudBadge(false, '本機離線 JSON 模式');
+        renderDashboard();
+        closeJsonModal();
+        showToast(`成功載入本機 ${Object.keys(currentDb.groups)[0]} 產線資料！`, 'success');
+      } catch (err) {
+        showToast(`JSON 解析失敗：${err.message}`, 'error');
+      }
+    }
+
+    // Auto-connect to Supabase on page load
+    window.addEventListener('DOMContentLoaded', () => {
+      syncFromSupabase();
+    });
+  </script>
+</body>
+</html>
