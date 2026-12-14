@@ -156,7 +156,7 @@
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                 Supabase 自動同步中 (3s)
               </span>
-              <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.0 Live</span>
+              <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.1 Multi-Station</span>
             </div>
             <p id="dashboardSubtitle" class="text-xs text-slate-400 mt-0.5">即時串接 Supabase 五張資料表 ‧ 動態工作站拓撲 ‧ 時間加權 WIP ‧ Little's Law 與跨組基準診斷</p>
           </div>
@@ -582,7 +582,7 @@
   </main>
 
   <footer class="border-t border-slate-800/80 mt-10 py-5 text-center text-xs text-slate-500">
-    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ 動態多工站即時連線版
+    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ v3.1 動態多工站即時連線版
   </footer>
 
   <!-- Embedded Supabase Connector & Dynamic Multi-Station Dashboard Engine -->
@@ -594,6 +594,14 @@
       SUPABASE_URL: "https://dnbngzuwaltmkalfyydk.supabase.co",
       SUPABASE_KEY: "sb_publishable_DeHuWKMzk_smJiNPn4XJfw_-q0MiP-s",
     };
+
+    // Normalize station IDs: "ST1" -> "ST01", "st07" -> "ST07", "S3" -> "ST03"
+    function normalizeStationId(raw) {
+      const s = String(raw ?? "").trim().toUpperCase();
+      const m = s.match(/^(?:ST|S)?0*(\d+)$/);
+      if (m) return "ST" + String(Number(m[1])).padStart(2, "0");
+      return s;
+    }
 
     window.ModelABData = (() => {
       "use strict";
@@ -700,7 +708,7 @@
         );
         const output = {
           metadata: {
-            relay_schema_version: "3.0",
+            relay_schema_version: "3.1",
             timezone: "Asia/Taipei",
             group_id: groups === null ? "ALL" : groups.size === 1 ? [...groups][0] : "MULTI",
             round,
@@ -767,6 +775,11 @@
       }
     };
 
+    // Explicitly define station counts per group (G03 = 7 stations, etc.)
+    const GROUP_STATION_PRESETS = {
+      G03: 7
+    };
+
     const STATION_PALETTE = [
       { border: '#f43f5e', bg: 'rgba(244, 63, 94, 0.18)', text: 'text-rose-300', badge: 'bg-rose-500/20 text-rose-300 border-rose-500/40', cardBorder: 'border-rose-500/35', accent: 'accent-rose-500' },
       { border: '#f59e0b', bg: 'rgba(245, 158, 11, 0.18)', text: 'text-amber-300', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40', cardBorder: 'border-amber-500/35', accent: 'accent-amber-500' },
@@ -783,7 +796,7 @@
     let selectedCloudRound = 'ALL';
     let currentDb = { groups: {} };
     let activeGroup = null;
-    let activeStations = ['ST01', 'ST02', 'ST03']; // Dynamically resolved per group (e.g. 7 stations for G03)
+    let activeStations = ['ST01', 'ST02', 'ST03'];
     let activeBuffers = ['ST01_ST02', 'ST02_ST03'];
     let currentWipBatchMode = '';
     let wipChartInstance = null;
@@ -796,16 +809,24 @@
     let stationStatsCache = {};
 
     // =========================================================================
-    // 3. DYNAMIC STATION RESOLUTION PER GROUP (e.g. G03 -> ST01..ST07)
+    // 3. DYNAMIC STATION RESOLUTION PER GROUP (G03 -> 7 STATIONS ST01..ST07)
     // =========================================================================
     function resolveGroupStations(group, baseGroupId) {
       const stSet = new Set();
 
+      const addIfValidStation = (val) => {
+        if (!val) return;
+        const norm = normalizeStationId(val);
+        if (/^ST\d{2,}$/.test(norm)) {
+          stSet.add(norm);
+        }
+      };
+
       // 1. From ta3_station_flow
       (group.ta3_station_flow || []).forEach(r => {
-        if (r.station_id) stSet.add(String(r.station_id).trim().toUpperCase());
-        if (r.from_station) stSet.add(String(r.from_station).trim().toUpperCase());
-        if (r.to_station) stSet.add(String(r.to_station).trim().toUpperCase());
+        addIfValidStation(r.station_id);
+        addIfValidStation(r.from_station);
+        addIfValidStation(r.to_station);
       });
 
       // 2. From ta4_production_run.flow_snapshot
@@ -813,52 +834,47 @@
         const snap = run.flow_snapshot;
         if (Array.isArray(snap)) {
           snap.forEach(item => {
-            if (typeof item === 'string' && /^ST\d+/i.test(item)) stSet.add(item.trim().toUpperCase());
-            else if (item && item.station_id) stSet.add(String(item.station_id).trim().toUpperCase());
+            if (typeof item === 'string') addIfValidStation(item);
+            else if (item && item.station_id) addIfValidStation(item.station_id);
           });
         } else if (snap && typeof snap === 'object') {
           if (Array.isArray(snap.stations)) {
             snap.stations.forEach(s => {
-              if (typeof s === 'string') stSet.add(s.trim().toUpperCase());
-              else if (s && s.station_id) stSet.add(String(s.station_id).trim().toUpperCase());
+              if (typeof s === 'string') addIfValidStation(s);
+              else if (s && s.station_id) addIfValidStation(s.station_id);
             });
           }
-          Object.keys(snap).forEach(k => {
-            if (/^ST\d+$/i.test(k)) stSet.add(k.toUpperCase());
-          });
+          Object.keys(snap).forEach(k => addIfValidStation(k));
         }
       });
 
       // 3. From ta1_events & ta2_station_wip
-      (group.ta1_events || []).forEach(e => {
-        if (e.station_id && /^ST\d+/i.test(e.station_id)) {
-          stSet.add(String(e.station_id).trim().toUpperCase());
-        }
-      });
+      (group.ta1_events || []).forEach(e => addIfValidStation(e.station_id));
       (group.ta2_station_wip || []).forEach(w => {
-        if (w.station_id && /^ST\d+/i.test(w.station_id)) {
-          stSet.add(String(w.station_id).trim().toUpperCase());
+        if (String(w.station_id || '').toUpperCase() !== 'GROUP_MODE') {
+          addIfValidStation(w.station_id);
         }
       });
 
       // 4. From ta5_wip_timeline buffer_id (e.g. ST06_ST07 -> ST06, ST07)
       (group.ta5_wip_timeline || []).forEach(t => {
-        if (t.buffer_id && t.buffer_id.includes('_')) {
-          t.buffer_id.split('_').forEach(part => {
-            if (/^ST\d+$/i.test(part)) stSet.add(part.toUpperCase());
-          });
+        if (t.buffer_id && String(t.buffer_id).includes('_')) {
+          String(t.buffer_id).split('_').forEach(part => addIfValidStation(part));
         }
       });
 
-      // 5. Fallback / Minimum guarantee: G03 has at least 7 stations (ST01..ST07), others default to at least ST01..ST03
-      const cleanGroup = String(baseGroupId || group.group_id || '').toUpperCase();
+      // 5. Enforce group preset (G03 -> 7 stations ST01..ST07) or highest observed station number
+      const rawGid = String(baseGroupId || group.base_group_id || group.group_id || '').trim().toUpperCase();
+      const matchedPrefix = rawGid.match(/^G\d+/)?.[0] || rawGid;
+      const presetCount = GROUP_STATION_PRESETS[matchedPrefix] || 3;
+
       const maxNumFromData = [...stSet].reduce((maxN, s) => {
         const m = s.match(/^ST(\d+)$/);
         return m ? Math.max(maxN, Number(m[1])) : maxN;
       }, 0);
 
-      const minRequiredStations = cleanGroup.startsWith('G03') ? Math.max(7, maxNumFromData) : Math.max(3, maxNumFromData);
-      for (let i = 1; i <= minRequiredStations; i++) {
+      const totalStations = Math.max(presetCount, maxNumFromData);
+      for (let i = 1; i <= totalStations; i++) {
         stSet.add(`ST${String(i).padStart(2, '0')}`);
       }
 
@@ -975,7 +991,7 @@
       if (cloudSnapshot) {
         refreshRoundDropdown(false);
         applyCloudGroupSelection();
-        showToast(`已切換至：${selectedCloudGroupId} 組（${activeStations.length} 個工作站）`, 'info');
+        showToast(`已切換至：${selectedCloudGroupId} 組（共 ${activeStations.length} 個工作站）`, 'info');
       }
     }
 
@@ -994,7 +1010,7 @@
       const displayTitlePrefix = selectedCloudRound === 'ALL' ? gid : `${gid}-${selectedCloudRound.replace('TEST', 'T')}`;
 
       currentDb = {
-        relay_schema_version: '3.0',
+        relay_schema_version: '3.1',
         groups: {
           [gid]: {
             group_id: displayTitlePrefix,
@@ -1121,7 +1137,7 @@
     function buildActiveStationWipSeries(runEvents, baseStartMs, baseEndMs, stationList) {
       const transitions = [];
       runEvents.forEach(ev => {
-        const st = String(ev.station_id || '').trim().toUpperCase();
+        const st = normalizeStationId(ev.station_id);
         if (!stationList.includes(st)) return;
         const sMs = new Date(ev.start_time).getTime();
         const fMs = ev.finish_time ? new Date(ev.finish_time).getTime() : baseEndMs;
@@ -1210,18 +1226,22 @@
 
       const lastStation = activeStations[activeStations.length - 1] || 'ST03';
 
-      const effectiveRuns = runs.length > 0 ? runs : (events.length > 0 ? [{
+      const effectiveRuns = runs.length > 0 ? runs : [{
         id: 'VIRTUAL-RUN',
         flow_key: `${group.group_id || 'RUN'}-LIVE`,
-        started_at: events.reduce((m, e) => new Date(e.start_time) < new Date(m) ? e.start_time : m, events[0].start_time),
-        ended_at: events.reduce((m, e) => new Date(e.finish_time || e.start_time) > new Date(m) ? (e.finish_time || e.start_time) : m, events[0].finish_time || events[0].start_time)
-      }] : []);
+        started_at: events.length > 0
+          ? events.reduce((m, e) => new Date(e.start_time) < new Date(m) ? e.start_time : m, events[0].start_time)
+          : new Date().toISOString(),
+        ended_at: events.length > 0
+          ? events.reduce((m, e) => new Date(e.finish_time || e.start_time) > new Date(m) ? (e.finish_time || e.start_time) : m, events[0].finish_time || events[0].start_time)
+          : new Date(Date.now() + 60000).toISOString()
+      }];
 
       effectiveRuns.forEach(run => {
         const fKey = run.flow_key;
         const runStartMs = new Date(run.started_at).getTime();
         const runEndMs = new Date(run.ended_at).getTime();
-        const makespanSec = Number(((runEndMs - runStartMs) / 1000).toFixed(3));
+        const makespanSec = Math.max(0, Number(((runEndMs - runStartMs) / 1000).toFixed(3)));
 
         const runEvents = timeline
           .filter(t => t.flow_key === fKey || t.run_id === run.id)
@@ -1230,7 +1250,6 @@
             return dt !== 0 ? dt : (Number(a.id) - Number(b.id));
           });
 
-        // Dynamic N-buffer tracking
         const bufState = {};
         const bufAreas = {};
         const bufZeroTime = {};
@@ -1343,7 +1362,7 @@
           return sMs >= runStartMs - 1000 && sMs <= runEndMs + 1000;
         });
 
-        const runFinishUnits = matchedTa1Events.filter(e => e.station_id === lastStation).length;
+        const runFinishUnits = matchedTa1Events.filter(e => normalizeStationId(e.station_id) === lastStation).length;
         const stationActiveWip = buildActiveStationWipSeries(matchedTa1Events, runStartMs, runEndMs, activeStations);
 
         const totalAreaAllBuf = Object.values(bufAreas).reduce((s, v) => s + v, 0);
@@ -1390,14 +1409,15 @@
       const reverseProducts = [];
       events.forEach(ev => {
         const pid = ev.product_id;
+        const normSt = normalizeStationId(ev.station_id);
         if (!productHistory[pid]) productHistory[pid] = [];
         const prevMax = productHistory[pid].reduce((m, s) => Math.max(m, stationOrder[s] || 0), 0);
-        const cur = stationOrder[ev.station_id] || 0;
+        const cur = stationOrder[normSt] || 0;
         if (cur < prevMax) {
           reverseEventIdsGlobal.add(ev.id);
           if (!reverseProducts.includes(pid)) reverseProducts.push(pid);
         }
-        productHistory[pid].push(ev.station_id);
+        productHistory[pid].push(normSt);
       });
 
       Object.entries(productHistory).forEach(([pid, stations]) => {
@@ -1435,16 +1455,16 @@
       const gKey = groupKeys[0];
       activeGroup = currentDb.groups[gKey];
 
-      // Dynamically determine stations & buffers for this group (e.g. G03 -> 7 stations)
+      // Dynamically determine stations & buffers for this group (e.g. G03 -> 7 stations ST01..ST07)
       const resolved = resolveGroupStations(activeGroup, activeGroup.base_group_id || selectedCloudGroupId);
       activeStations = resolved.stations;
       activeBuffers = resolved.buffers;
 
-      const schemaVer = currentDb.relay_schema_version || activeGroup.relay_schema_version || '3.0';
+      const schemaVer = currentDb.relay_schema_version || activeGroup.relay_schema_version || '3.1';
       document.getElementById('dashboardTitle').textContent = `${activeGroup.group_id} 產線雲端 Digital Shadow 與基準績效診斷看板`;
       document.getElementById('dashboardSubtitle').textContent = `即時串接 Supabase 五張資料表 (${activeStations.join(' → ')}) ‧ 時間加權 WIP ‧ Little's Law 與跨組基準診斷`;
       document.getElementById('stationCountBadge').textContent = `工作站數量：${activeStations.length} 站 (${activeStations[0]}~${activeStations[activeStations.length - 1]})`;
-      document.getElementById('metaSchemaVersion').textContent = `Supabase 5-Table v${schemaVer}`;
+      document.getElementById('metaSchemaVersion').textContent = `v${schemaVer} (${activeStations.length}站模式)`;
       document.getElementById('metaExportedAt').textContent = formatDateTime(activeGroup.exported_at).slice(0, 19);
 
       const events = activeGroup.ta1_events || [];
@@ -1459,7 +1479,7 @@
 
       // Group Mode Decoding (TA2)
       const ta2List = activeGroup.ta2_station_wip || [];
-      const groupModeRow = ta2List.find(r => r.station_id === 'GROUP_MODE') || ta2List[0];
+      const groupModeRow = ta2List.find(r => String(r.station_id || '').toUpperCase() === 'GROUP_MODE') || ta2List[0];
       let rawModeStr = '模式 #-';
       let lockCodeStr = '鎖定 #-';
       if (groupModeRow) {
@@ -1489,7 +1509,7 @@
       // Compute Station KPIs across all dynamic stations
       stationStatsCache = {};
       activeStations.forEach(st => {
-        const durations = events.filter(e => String(e.station_id || '').toUpperCase() === st).map(e => Number(e.duration_sec));
+        const durations = events.filter(e => normalizeStationId(e.station_id) === st).map(e => Number(e.duration_sec));
         stationStatsCache[st] = computeDetailedStats(durations);
       });
 
@@ -1603,7 +1623,6 @@
           </div>
         `;
 
-        // Add Buffer between stations
         if (idx < activeStations.length - 1) {
           const bufId = `${st}_${activeStations[idx + 1]}`;
           const bufEvents = timeline.filter(t => t.buffer_id === bufId);
@@ -1634,7 +1653,7 @@
       });
 
       const finalSt = activeStations[activeStations.length - 1];
-      const finalEvents = events.filter(e => String(e.station_id || '').toUpperCase() === finalSt);
+      const finalEvents = events.filter(e => normalizeStationId(e.station_id) === finalSt);
       const batchCounts = {};
       finalEvents.forEach(e => {
         const p = getProductBatchPrefix(e.product_id).replace('TEST', 'T');
@@ -2191,11 +2210,11 @@
       tbody.innerHTML = productIds.map(pid => {
         const pEvents = events.filter(e => e.product_id === pid);
         const byStation = {};
-        pEvents.forEach(e => { byStation[String(e.station_id || '').toUpperCase()] = e; });
+        pEvents.forEach(e => { byStation[normalizeStationId(e.station_id)] = e; });
 
         const pathTaken = [...pEvents]
           .sort((a, b) => new Date(a.start_time) - new Date(b.start_time))
-          .map(e => e.station_id)
+          .map(e => normalizeStationId(e.station_id))
           .join('→');
 
         let totalWait = 0;
@@ -2470,7 +2489,7 @@
 
       const filtered = events.filter(ev => {
         const matchBatch = batchFilter === 'ALL' || getProductBatchPrefix(ev.product_id) === batchFilter;
-        const matchStation = stationFilter === 'ALL' || String(ev.station_id || '').toUpperCase() === stationFilter;
+        const matchStation = stationFilter === 'ALL' || normalizeStationId(ev.station_id) === stationFilter;
         return matchBatch && matchStation;
       });
 
@@ -2479,7 +2498,7 @@
 
       const tbody = document.getElementById('eventsTableBody');
       tbody.innerHTML = filtered.map((ev, idx) => {
-        const stUpper = String(ev.station_id || '').toUpperCase();
+        const stUpper = normalizeStationId(ev.station_id);
         const stIdx = activeStations.indexOf(stUpper);
         const pal = STATION_PALETTE[(stIdx >= 0 ? stIdx : 0) % STATION_PALETTE.length];
 
@@ -2567,7 +2586,7 @@
         if (!parsed.groups && Array.isArray(parsed.ta1_events)) {
           const gid = parsed.metadata?.group_id || parsed.ta1_events[0]?.group_id || 'GROUP';
           currentDb = {
-            relay_schema_version: parsed.metadata?.relay_schema_version || '3.0',
+            relay_schema_version: parsed.metadata?.relay_schema_version || '3.1',
             groups: {
               [gid]: {
                 group_id: gid,
