@@ -158,7 +158,7 @@
               </span>
               <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.0 Live</span>
             </div>
-            <p class="text-xs text-slate-400 mt-0.5">即時串接 Supabase 五張資料表 (ST01 → ST02 → ST03) ‧ 時間加權 WIP ‧ Little's Law 與跨組基準診斷</p>
+            <p id="dashboardSubtitle" class="text-xs text-slate-400 mt-0.5">即時串接 Supabase 五張資料表 ‧ 動態工作站拓撲 ‧ 時間加權 WIP ‧ Little's Law 與跨組基準診斷</p>
           </div>
         </div>
 
@@ -216,14 +216,17 @@
   <!-- Main Dashboard Content -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
 
-    <!-- 模組一：Digital Shadow 即時狀態與產線拓撲看板 -->
+    <!-- 模組一：Digital Shadow 即時狀態與動態產線拓撲看板 -->
     <section class="space-y-4">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
           <span class="w-2.5 h-6 rounded-full bg-cyan-400"></span>
-          <h2 class="text-lg font-bold text-white">模組一、 Digital Shadow 即時狀態與產線拓撲看板（Live Status & Line Topology）</h2>
+          <h2 class="text-lg font-bold text-white">模組一、 Digital Shadow 即時狀態與產線拓撲看板（Live Status & Dynamic Line Topology）</h2>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <span id="stationCountBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">
+            工作站數量：- 站
+          </span>
           <span id="topologySourceBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/35">
             拓撲狀態載入中...
           </span>
@@ -282,134 +285,34 @@
         </div>
       </div>
 
-      <!-- Interactive Visual Pipeline Flow Diagram -->
+      <!-- Dynamic Visual Pipeline Flow Diagram (Supports 3, 7, or N stations) -->
       <div class="glass-card rounded-2xl p-5 sm:p-6 overflow-x-auto">
-        <div class="min-w-[880px] grid grid-cols-11 items-center gap-2">
-          <div class="col-span-1 flex flex-col items-center justify-center p-3 rounded-xl bg-slate-900/90 border border-slate-700 text-center">
-            <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">起點投料</span>
-            <span class="text-sm font-mono font-bold text-cyan-400 mt-1">RAW IN</span>
-            <span id="topoRawMode" class="text-[10px] font-mono text-slate-400 mt-1">模式 #-</span>
-            <span class="text-[9px] text-slate-500">起點 WIP: 9999</span>
-          </div>
-
-          <div class="col-span-1 flex items-center justify-center px-1">
-            <div class="flow-arrow w-full"></div>
-          </div>
-
-          <!-- Station ST01 -->
-          <div id="cardTopoSt01" class="col-span-2 rounded-2xl bg-slate-900 border-2 bottleneck-pulse p-4 relative">
-            <div class="flex items-center justify-between mb-1.5">
-              <div class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-                <span class="text-base font-mono font-bold text-white">ST01</span>
-              </div>
-              <span id="badgeTopoSt01" class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40">主要瓶頸</span>
-            </div>
-            <div class="text-[10px] font-mono text-slate-400 mb-1.5">狀態：<span class="text-slate-200">IDLE / CLOSED</span></div>
-            <div class="text-xs text-slate-400 space-y-1 font-mono border-t border-slate-800 pt-1.5">
-              <div class="flex justify-between"><span>Mean CT:</span><span id="topoSt01Mean" class="text-rose-300 font-bold">-</span></div>
-              <div class="flex justify-between"><span>CV 波動:</span><span id="topoSt01Cv" class="text-slate-200">-</span></div>
-              <div class="flex justify-between"><span>完工樣本:</span><span id="topoSt01Count" class="text-slate-200">-</span></div>
-            </div>
-          </div>
-
-          <!-- Buffer 1: ST01_ST02 -->
-          <div class="col-span-1 flex flex-col items-center">
-            <div id="cardBuf12" class="w-full rounded-xl bg-slate-800/90 border border-cyan-500/40 p-2.5 text-center">
-              <span class="block text-[10px] font-mono text-cyan-300 font-bold">Buffer 1</span>
-              <span class="block text-[9px] font-mono text-cyan-200/80">ST01_ST02</span>
-              <div class="my-1 flex items-center justify-center gap-1">
-                <span class="text-xs text-slate-300">WIP =</span>
-                <span id="buf12Wip" class="text-lg font-mono font-bold text-cyan-400">0</span>
-                <span class="text-[10px] text-cyan-300">組</span>
-              </div>
-              <span id="buf12Note" class="block text-[9px] leading-tight text-cyan-100 bg-cyan-500/20 rounded px-1 py-0.5 font-semibold">-</span>
-              <span id="buf12Time" class="block text-[8px] font-mono text-slate-400 mt-0.5">-</span>
-            </div>
-            <div class="flow-arrow w-full mt-2"></div>
-          </div>
-
-          <!-- Station ST02 -->
-          <div id="cardTopoSt02" class="col-span-2 rounded-2xl bg-slate-900 border border-amber-500/60 p-4 relative">
-            <div class="flex items-center justify-between mb-1.5">
-              <div class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-                <span class="text-base font-mono font-bold text-white">ST02</span>
-              </div>
-              <span id="badgeTopoSt02" class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40">次要工站</span>
-            </div>
-            <div class="text-[10px] font-mono text-slate-400 mb-1.5">狀態：<span class="text-slate-200">IDLE / CLOSED</span></div>
-            <div class="text-xs text-slate-400 space-y-1 font-mono border-t border-slate-800 pt-1.5">
-              <div class="flex justify-between"><span>Mean CT:</span><span id="topoSt02Mean" class="text-amber-300 font-bold">-</span></div>
-              <div class="flex justify-between"><span>CV 波動:</span><span id="topoSt02Cv" class="text-amber-300 font-bold">-</span></div>
-              <div class="flex justify-between"><span>完工樣本:</span><span id="topoSt02Count" class="text-slate-200">-</span></div>
-            </div>
-          </div>
-
-          <!-- Buffer 2: ST02_ST03 -->
-          <div class="col-span-1 flex flex-col items-center">
-            <div id="cardBuf23" class="w-full rounded-xl bg-slate-800/90 border border-cyan-500/40 p-2.5 text-center">
-              <span class="block text-[10px] font-mono text-cyan-300 font-bold">Buffer 2</span>
-              <span class="block text-[9px] font-mono text-cyan-200/80">ST02_ST03</span>
-              <div class="my-1 flex items-center justify-center gap-1">
-                <span class="text-xs text-slate-300">WIP =</span>
-                <span id="buf23Wip" class="text-lg font-mono font-bold text-cyan-400">0</span>
-                <span class="text-[10px] text-cyan-300">組</span>
-              </div>
-              <span id="buf23Note" class="block text-[9px] leading-tight text-cyan-200/90 bg-cyan-500/15 rounded px-1 py-0.5">-</span>
-              <span id="buf23Time" class="block text-[8px] font-mono text-slate-400 mt-0.5">-</span>
-            </div>
-            <div class="flow-arrow w-full mt-2"></div>
-          </div>
-
-          <!-- Station ST03 -->
-          <div id="cardTopoSt03" class="col-span-2 rounded-2xl bg-slate-900 border border-emerald-500/50 p-4 relative">
-            <div class="flex items-center justify-between mb-1.5">
-              <div class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-                <span class="text-base font-mono font-bold text-white">ST03</span>
-              </div>
-              <span id="badgeTopoSt03" class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">下游工站</span>
-            </div>
-            <div class="text-[10px] font-mono text-slate-400 mb-1.5">狀態：<span class="text-slate-200">IDLE / CLOSED</span></div>
-            <div class="text-xs text-slate-400 space-y-1 font-mono border-t border-slate-800 pt-1.5">
-              <div class="flex justify-between"><span>Mean CT:</span><span id="topoSt03Mean" class="text-emerald-300 font-bold">-</span></div>
-              <div class="flex justify-between"><span>CV 波動:</span><span id="topoSt03Cv" class="text-slate-200">-</span></div>
-              <div class="flex justify-between"><span>完工樣本:</span><span id="topoSt03Count" class="text-slate-200">-</span></div>
-            </div>
-          </div>
-
-          <!-- End Output Node -->
-          <div class="col-span-1 flex flex-col items-center justify-center p-3 rounded-xl bg-slate-900/90 border border-emerald-500/40 text-center">
-            <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">終點產出</span>
-            <span id="topoTotalOutput" class="text-lg font-mono font-bold text-emerald-400 mt-1">-</span>
-            <span id="topoOutputBreakdown" class="text-[9px] font-mono text-slate-400 mt-0.5">-</span>
-            <span id="topoLockCode" class="text-[9px] font-mono text-indigo-300">鎖定 #-</span>
-          </div>
+        <div id="dynamicTopologyContainer" class="flex items-center gap-2.5 min-w-max pb-1">
+          <!-- Dynamically rendered based on active group's stations -->
         </div>
       </div>
     </section>
 
-    <!-- 模組二：站間 WIP 與各工作站即時 WIP 階梯時序圖 -->
+    <!-- 模組二：各工作站即時 WIP 加總與獨立 WIP 時序圖 + 站間緩衝區時序分析 -->
     <section class="space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
           <span class="w-2.5 h-6 rounded-full bg-amber-400"></span>
-          <h2 class="text-lg font-bold text-white">模組二、 站間緩衝區與各工作站 WIP 時序分析（Buffer & Station WIP Timeline）</h2>
+          <h2 class="text-lg font-bold text-white">模組二、 各工作站 WIP 加總、獨立工作站時序與緩衝區分析（Station & Buffer WIP）</h2>
         </div>
         <div id="batchSwitcherContainer" class="inline-flex flex-wrap rounded-xl bg-slate-950 p-1 border border-slate-800 self-start"></div>
       </div>
 
-      <!-- 2.1 全工作站當下 WIP 加總階梯時序圖 + 各工作站獨立 WIP 時序圖 (ST01 / ST02 / ST03) -->
+      <!-- 2.1 全工作站當下 WIP 加總階梯時序圖 + 動態各工作站獨立 WIP 時序圖 -->
       <div class="glass-card rounded-2xl p-5 sm:p-6 border border-purple-500/30 space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <div class="flex items-center gap-2">
               <span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[10px] font-bold">ACTIVE STATION WIP</span>
-              <h3 id="stationWipChartTitle" class="text-sm font-bold text-white">全工作站當下加工 WIP 加總時序圖（ST01 + ST02 + ST03）</h3>
+              <h3 id="stationWipChartTitle" class="text-sm font-bold text-white">全工作站當下加工 WIP 加總時序圖</h3>
             </div>
-            <p class="text-xs text-slate-400 mt-1">
-              依據 <span class="font-mono text-cyan-300">ta1_events</span> 進站開工（<span class="text-emerald-300">+1</span>）與出站完工（<span class="text-rose-300">-1</span>）時間戳精準重建，呈現任一秒全產線正在加工的總在製品數與各站獨立負荷波形。
+            <p id="stationWipSubtitle" class="text-xs text-slate-400 mt-1">
+              依據該組別所有工作站（如 G03 為 ST01～ST07 共 7 站）的進站開工（<span class="text-emerald-300">+1</span>）與出站完工（<span class="text-rose-300">-1</span>）時間戳精準重建，呈現任一秒全產線正在加工的總在製品數與各站獨立波形。
             </p>
           </div>
           <div id="stationWipSummaryBadges" class="flex flex-wrap gap-2 font-mono text-[11px]"></div>
@@ -417,7 +320,7 @@
 
         <!-- 全工作站加總主圖 -->
         <div>
-          <div class="text-xs font-semibold text-purple-300 mb-2">① 所有工作站當下 WIP 加總（Total Active Station WIP = ST01 + ST02 + ST03）</div>
+          <div id="stationTotalWipLabel" class="text-xs font-semibold text-purple-300 mb-2">① 所有工作站當下 WIP 加總（X 軸：時間 / Y 軸：全站加總 WIP 數量）</div>
           <div class="overflow-x-auto pb-2">
             <div id="stationTotalWipInnerBox" class="relative h-64 sm:h-72 w-full">
               <canvas id="stationTotalWipChart"></canvas>
@@ -425,45 +328,19 @@
           </div>
         </div>
 
-        <!-- 各工作站獨立 X軸=時間, Y軸=WIP 數量 圖表 (ST01 / ST02 / ST03) -->
-        <div class="pt-3 border-t border-slate-800/80">
-          <div class="text-xs font-semibold text-slate-300 mb-3">② 各工作站獨立 WIP 時序圖（X 軸：累計秒數 Time / Y 軸：該站當下 WIP 數量）</div>
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <!-- ST01 -->
-            <div class="p-3.5 rounded-xl bg-slate-900/85 border border-rose-500/35">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold text-rose-300 font-mono">ST01 工作站 WIP</span>
-                <span id="st01UtilBadge" class="text-[10px] font-mono text-slate-400">平均 WIP: -</span>
-              </div>
-              <div class="relative h-48 w-full">
-                <canvas id="st01WipChart"></canvas>
-              </div>
-            </div>
-            <!-- ST02 -->
-            <div class="p-3.5 rounded-xl bg-slate-900/85 border border-amber-500/35">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold text-amber-300 font-mono">ST02 工作站 WIP</span>
-                <span id="st02UtilBadge" class="text-[10px] font-mono text-slate-400">平均 WIP: -</span>
-              </div>
-              <div class="relative h-48 w-full">
-                <canvas id="st02WipChart"></canvas>
-              </div>
-            </div>
-            <!-- ST03 -->
-            <div class="p-3.5 rounded-xl bg-slate-900/85 border border-emerald-500/35">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold text-emerald-300 font-mono">ST03 工作站 WIP</span>
-                <span id="st03UtilBadge" class="text-[10px] font-mono text-slate-400">平均 WIP: -</span>
-              </div>
-              <div class="relative h-48 w-full">
-                <canvas id="st03WipChart"></canvas>
-              </div>
-            </div>
+        <!-- 動態各工作站獨立 X軸=時間, Y軸=WIP 數量 圖表網格 -->
+        <div class="pt-4 border-t border-slate-800/80">
+          <div class="flex items-center justify-between mb-3">
+            <div id="individualStationsTitle" class="text-xs font-semibold text-slate-300">② 各工作站獨立 WIP 時序圖（X 軸：累計秒數 Time / Y 軸：該站當下 WIP 數量）</div>
+            <span id="individualStationsCountTag" class="text-[11px] font-mono text-cyan-300">共 - 個工作站</span>
+          </div>
+          <div id="individualStationChartsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <!-- Dynamically populated per station (e.g., 7 cards for G03, 3 cards for G01) -->
           </div>
         </div>
       </div>
 
-      <!-- 2.2 原有 TA5 站間緩衝區在製品階梯時序圖 -->
+      <!-- 2.2 站間緩衝區在製品階梯時序圖 -->
       <div id="timeWeightedWipCards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
 
       <div class="glass-card rounded-2xl p-5 sm:p-6">
@@ -500,12 +377,10 @@
                   <th class="py-2.5 px-3 text-right">累計秒數 (s)</th>
                   <th class="py-2.5 px-3">事件類型</th>
                   <th class="py-2.5 px-3">目標緩衝區</th>
-                  <th class="py-2.5 px-3 text-center">B1 前→後</th>
-                  <th class="py-2.5 px-3 text-center">B2 前→後</th>
-                  <th class="py-2.5 px-3 text-right">合計 WIP</th>
+                  <th class="py-2.5 px-3 text-right">變更前→後 WIP</th>
+                  <th class="py-2.5 px-3 text-right">全站緩衝總 WIP</th>
                   <th class="py-2.5 px-3 text-right">區間 Δt (s)</th>
-                  <th class="py-2.5 px-3 text-right">B1 組·秒</th>
-                  <th class="py-2.5 px-3 text-right">B2 組·秒</th>
+                  <th class="py-2.5 px-3 text-right">總緩衝 組·秒</th>
                 </tr>
               </thead>
               <tbody id="wipCalcTableBody" class="divide-y divide-slate-800/70"></tbody>
@@ -526,7 +401,7 @@
         <div class="lg:col-span-7 glass-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
           <div>
             <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-bold text-white">三工站週期時間基準統計（平均數、中位數、標準差 SD 與變異係數 CV%）</h3>
+              <h3 class="text-sm font-bold text-white">各工站週期時間基準統計（平均數、中位數、標準差 SD 與變異係數 CV%）</h3>
               <span id="kpiTotalSampleBadge" class="text-[11px] font-mono text-slate-400">n = - 筆作業</span>
             </div>
             <div class="overflow-x-auto rounded-xl border border-slate-800">
@@ -555,7 +430,7 @@
           </div>
         </div>
 
-        <!-- What-If Bottleneck Simulator -->
+        <!-- Dynamic What-If Bottleneck Simulator -->
         <div class="lg:col-span-5 glass-card rounded-2xl p-5 sm:p-6 border border-cyan-500/30 flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between mb-2">
@@ -563,47 +438,10 @@
               <button onclick="resetSimulator()" class="text-xs text-slate-400 hover:text-cyan-300 underline cursor-pointer">重設為基準值</button>
             </div>
             <h3 class="text-base font-bold text-white">調整各工站目標平均工時</h3>
-            <p class="text-xs text-slate-400 mt-1">拖動 <span class="font-mono text-rose-300">ST01</span>、<span class="font-mono text-amber-300">ST02</span>、<span class="font-mono text-emerald-300">ST03</span> 目標週期時間滑桿，即時計算系統瓶頸節拍、產線平衡率、UPH 產能與單批（10組產出）預期縮短秒數。</p>
+            <p class="text-xs text-slate-400 mt-1">自動依當前組別工站數量產生滑桿，即時計算系統瓶頸節拍、產線平衡率、UPH 產能與單批（10組產出）預期縮短秒數。</p>
 
-            <div class="mt-3 space-y-3">
-              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                <div class="flex justify-between text-xs mb-1">
-                  <span class="font-semibold text-rose-300">ST01 目標平均工時</span>
-                  <span class="font-mono font-bold text-white"><span id="simSt01NewCt">-</span> <span class="text-slate-400 text-[11px]">(<span id="simSt01Pct">0</span>%)</span></span>
-                </div>
-                <input type="range" id="simSt01Slider" min="3.0" max="20.0" value="10.0" step="0.05" oninput="updateSimulator()"
-                  class="w-full accent-rose-500 cursor-pointer h-2 bg-slate-700 rounded-lg" />
-                <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
-                  <span>下限: 3.00s</span>
-                  <span id="simSt01BaseLabel">基準: -</span>
-                </div>
-              </div>
-
-              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                <div class="flex justify-between text-xs mb-1">
-                  <span class="font-semibold text-amber-300">ST02 目標平均工時</span>
-                  <span class="font-mono font-bold text-white"><span id="simSt02NewCt">-</span> <span class="text-slate-400 text-[11px]">(<span id="simSt02Pct">0</span>%)</span></span>
-                </div>
-                <input type="range" id="simSt02Slider" min="3.0" max="20.0" value="10.0" step="0.05" oninput="updateSimulator()"
-                  class="w-full accent-amber-500 cursor-pointer h-2 bg-slate-700 rounded-lg" />
-                <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
-                  <span>下限: 3.00s</span>
-                  <span id="simSt02BaseLabel">基準: -</span>
-                </div>
-              </div>
-
-              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                <div class="flex justify-between text-xs mb-1">
-                  <span class="font-semibold text-emerald-300">ST03 目標平均工時</span>
-                  <span class="font-mono font-bold text-white"><span id="simSt03NewCt">-</span> <span class="text-slate-400 text-[11px]">(<span id="simSt03Pct">0</span>%)</span></span>
-                </div>
-                <input type="range" id="simSt03Slider" min="3.0" max="20.0" value="10.0" step="0.05" oninput="updateSimulator()"
-                  class="w-full accent-emerald-500 cursor-pointer h-2 bg-slate-700 rounded-lg" />
-                <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
-                  <span>下限: 3.00s</span>
-                  <span id="simSt03BaseLabel">基準: -</span>
-                </div>
-              </div>
+            <div id="dynamicSimulatorSliders" class="mt-3 space-y-2.5 max-h-72 overflow-y-auto pr-1">
+              <!-- Dynamically rendered sliders for ST01..STn -->
             </div>
           </div>
 
@@ -650,7 +488,7 @@
             <span id="productCountBadge" class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono text-[10px]">- 件追蹤</span>
           </div>
           <p class="text-xs text-slate-400 mb-3">
-            拆解各產品在 Buffer 1（<span class="font-mono">ST01_ST02</span>）與 Buffer 2（<span class="font-mono">ST02_ST03</span>）之等待時間與流轉狀態。
+            自動計算各產品在所有相鄰站間緩衝區之等待時間與流轉狀態。
           </p>
           <div class="overflow-x-auto rounded-xl border border-slate-800 max-h-96">
             <table class="w-full text-left border-collapse text-xs font-mono">
@@ -658,8 +496,8 @@
                 <tr>
                   <th class="py-2.5 px-2.5">產品編號</th>
                   <th class="py-2.5 px-2.5">經過路徑</th>
-                  <th class="py-2.5 px-2.5 text-right">Wait_B1</th>
-                  <th class="py-2.5 px-2.5 text-right">Wait_B2</th>
+                  <th class="py-2.5 px-2.5 text-right">總緩衝等待</th>
+                  <th class="py-2.5 px-2.5">各段等待明細</th>
                   <th class="py-2.5 px-2.5">流轉診斷備註</th>
                 </tr>
               </thead>
@@ -710,15 +548,12 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
             <h3 class="text-sm font-bold text-white">全製程事件明細與異常高亮檢核（ta1_events，目前顯示 <span id="eventCountLabel" class="text-cyan-400">0</span> 筆）</h3>
-            <p class="text-xs text-slate-400">自動高亮：<span class="text-purple-300 font-semibold">逆序作業（ST02→ST01）</span>、<span class="text-amber-300 font-semibold">未閉環滯留件</span> 與 <span class="text-rose-300 font-semibold">起點佔位碼（wip_before_start = 9999）</span></p>
+            <p class="text-xs text-slate-400">自動高亮：<span class="text-purple-300 font-semibold">逆序作業</span>、<span class="text-amber-300 font-semibold">未閉環滯留件</span> 與 <span class="text-rose-300 font-semibold">起點佔位碼（wip_before_start = 9999）</span></p>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <select id="eventBatchFilter" onchange="renderEventsTable()" class="bg-slate-900 border border-slate-700 text-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-cyan-500"></select>
             <select id="eventStationFilter" onchange="renderEventsTable()" class="bg-slate-900 border border-slate-700 text-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-cyan-500">
               <option value="ALL">工站篩選：全部工站</option>
-              <option value="ST01">ST01</option>
-              <option value="ST02">ST02</option>
-              <option value="ST03">ST03</option>
             </select>
           </div>
         </div>
@@ -747,10 +582,10 @@
   </main>
 
   <footer class="border-t border-slate-800/80 mt-10 py-5 text-center text-xs text-slate-500">
-    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ Supabase REST API 自動同步版
+    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ 動態多工站即時連線版
   </footer>
 
-  <!-- Embedded Supabase Connector & Dashboard Engine -->
+  <!-- Embedded Supabase Connector & Dynamic Multi-Station Dashboard Engine -->
   <script>
     // =========================================================================
     // 1. SUPABASE CLOUD REST API CONNECTOR
@@ -907,7 +742,7 @@
     })();
 
     // =========================================================================
-    // 2. FALLBACK BENCHMARK DATA & GLOBAL APPLICATION STATE
+    // 2. BENCHMARKS, COLOR PALETTE & GLOBAL APPLICATION STATE
     // =========================================================================
     const G22_BENCHMARKS = {
       'G22-T3': {
@@ -932,29 +767,111 @@
       }
     };
 
+    const STATION_PALETTE = [
+      { border: '#f43f5e', bg: 'rgba(244, 63, 94, 0.18)', text: 'text-rose-300', badge: 'bg-rose-500/20 text-rose-300 border-rose-500/40', cardBorder: 'border-rose-500/35', accent: 'accent-rose-500' },
+      { border: '#f59e0b', bg: 'rgba(245, 158, 11, 0.18)', text: 'text-amber-300', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40', cardBorder: 'border-amber-500/35', accent: 'accent-amber-500' },
+      { border: '#10b981', bg: 'rgba(16, 185, 129, 0.18)', text: 'text-emerald-300', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40', cardBorder: 'border-emerald-500/35', accent: 'accent-emerald-500' },
+      { border: '#06b6d4', bg: 'rgba(6, 182, 212, 0.18)', text: 'text-cyan-300', badge: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40', cardBorder: 'border-cyan-500/35', accent: 'accent-cyan-500' },
+      { border: '#3b82f6', bg: 'rgba(59, 130, 246, 0.18)', text: 'text-blue-300', badge: 'bg-blue-500/20 text-blue-300 border-blue-500/40', cardBorder: 'border-blue-500/35', accent: 'accent-blue-500' },
+      { border: '#a855f7', bg: 'rgba(168, 85, 247, 0.18)', text: 'text-purple-300', badge: 'bg-purple-500/20 text-purple-300 border-purple-500/40', cardBorder: 'border-purple-500/35', accent: 'accent-purple-500' },
+      { border: '#ec4899', bg: 'rgba(236, 72, 153, 0.18)', text: 'text-pink-300', badge: 'bg-pink-500/20 text-pink-300 border-pink-500/40', cardBorder: 'border-pink-500/35', accent: 'accent-pink-500' },
+      { border: '#14b8a6', bg: 'rgba(20, 184, 166, 0.18)', text: 'text-teal-300', badge: 'bg-teal-500/20 text-teal-300 border-teal-500/40', cardBorder: 'border-teal-500/35', accent: 'accent-teal-500' }
+    ];
+
     let cloudSnapshot = null;
     let selectedCloudGroupId = 'G01';
     let selectedCloudRound = 'ALL';
     let currentDb = { groups: {} };
     let activeGroup = null;
+    let activeStations = ['ST01', 'ST02', 'ST03']; // Dynamically resolved per group (e.g. 7 stations for G03)
+    let activeBuffers = ['ST01_ST02', 'ST02_ST03'];
     let currentWipBatchMode = '';
     let wipChartInstance = null;
     let stationTotalWipChartInstance = null;
-    let st01WipChartInstance = null;
-    let st02WipChartInstance = null;
-    let st03WipChartInstance = null;
+    let individualStationChartInstances = {};
     let kpiChartInstance = null;
     let computedBatchAnalytics = {};
     let reverseEventIdsGlobal = new Set();
     let unclosedProductIdsGlobal = new Set();
-    let stationStatsCache = {
-      ST01: { mean: 0, median: 0, min: 0, max: 0, sd: 0, cv: 0, count: 0 },
-      ST02: { mean: 0, median: 0, min: 0, max: 0, sd: 0, cv: 0, count: 0 },
-      ST03: { mean: 0, median: 0, min: 0, max: 0, sd: 0, cv: 0, count: 0 }
-    };
+    let stationStatsCache = {};
 
     // =========================================================================
-    // 3. CLOUD SYNC, GROUP/ROUND SELECTORS & EXPORT CONTROLLERS
+    // 3. DYNAMIC STATION RESOLUTION PER GROUP (e.g. G03 -> ST01..ST07)
+    // =========================================================================
+    function resolveGroupStations(group, baseGroupId) {
+      const stSet = new Set();
+
+      // 1. From ta3_station_flow
+      (group.ta3_station_flow || []).forEach(r => {
+        if (r.station_id) stSet.add(String(r.station_id).trim().toUpperCase());
+        if (r.from_station) stSet.add(String(r.from_station).trim().toUpperCase());
+        if (r.to_station) stSet.add(String(r.to_station).trim().toUpperCase());
+      });
+
+      // 2. From ta4_production_run.flow_snapshot
+      (group.ta4_production_run || []).forEach(run => {
+        const snap = run.flow_snapshot;
+        if (Array.isArray(snap)) {
+          snap.forEach(item => {
+            if (typeof item === 'string' && /^ST\d+/i.test(item)) stSet.add(item.trim().toUpperCase());
+            else if (item && item.station_id) stSet.add(String(item.station_id).trim().toUpperCase());
+          });
+        } else if (snap && typeof snap === 'object') {
+          if (Array.isArray(snap.stations)) {
+            snap.stations.forEach(s => {
+              if (typeof s === 'string') stSet.add(s.trim().toUpperCase());
+              else if (s && s.station_id) stSet.add(String(s.station_id).trim().toUpperCase());
+            });
+          }
+          Object.keys(snap).forEach(k => {
+            if (/^ST\d+$/i.test(k)) stSet.add(k.toUpperCase());
+          });
+        }
+      });
+
+      // 3. From ta1_events & ta2_station_wip
+      (group.ta1_events || []).forEach(e => {
+        if (e.station_id && /^ST\d+/i.test(e.station_id)) {
+          stSet.add(String(e.station_id).trim().toUpperCase());
+        }
+      });
+      (group.ta2_station_wip || []).forEach(w => {
+        if (w.station_id && /^ST\d+/i.test(w.station_id)) {
+          stSet.add(String(w.station_id).trim().toUpperCase());
+        }
+      });
+
+      // 4. From ta5_wip_timeline buffer_id (e.g. ST06_ST07 -> ST06, ST07)
+      (group.ta5_wip_timeline || []).forEach(t => {
+        if (t.buffer_id && t.buffer_id.includes('_')) {
+          t.buffer_id.split('_').forEach(part => {
+            if (/^ST\d+$/i.test(part)) stSet.add(part.toUpperCase());
+          });
+        }
+      });
+
+      // 5. Fallback / Minimum guarantee: G03 has at least 7 stations (ST01..ST07), others default to at least ST01..ST03
+      const cleanGroup = String(baseGroupId || group.group_id || '').toUpperCase();
+      const maxNumFromData = [...stSet].reduce((maxN, s) => {
+        const m = s.match(/^ST(\d+)$/);
+        return m ? Math.max(maxN, Number(m[1])) : maxN;
+      }, 0);
+
+      const minRequiredStations = cleanGroup.startsWith('G03') ? Math.max(7, maxNumFromData) : Math.max(3, maxNumFromData);
+      for (let i = 1; i <= minRequiredStations; i++) {
+        stSet.add(`ST${String(i).padStart(2, '0')}`);
+      }
+
+      const sortedStations = [...stSet].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const buffers = [];
+      for (let i = 0; i < sortedStations.length - 1; i++) {
+        buffers.push(`${sortedStations[i]}_${sortedStations[i + 1]}`);
+      }
+      return { stations: sortedStations, buffers };
+    }
+
+    // =========================================================================
+    // 4. CLOUD SYNC, GROUP/ROUND SELECTORS & EXPORT CONTROLLERS
     // =========================================================================
     function setCloudLoading(isLoading, stepText = '') {
       const overlay = document.getElementById('cloudLoadingOverlay');
@@ -1043,7 +960,7 @@
         refreshRoundDropdown(true);
         applyCloudGroupSelection();
         updateCloudBadge(true, 'Supabase 自動同步中 (3s)');
-        showToast(`雲端同步完成！已載入 ${selectedCloudGroupId}（${formatRoundLabel(selectedCloudRound)}）`, 'success');
+        showToast(`雲端同步完成！已載入 ${selectedCloudGroupId}（${formatRoundLabel(selectedCloudRound)}，共 ${activeStations.length} 個工作站）`, 'success');
       } catch (err) {
         console.error(err);
         updateCloudBadge(false, '雲端連線失敗（可匯入本機 JSON）');
@@ -1058,7 +975,7 @@
       if (cloudSnapshot) {
         refreshRoundDropdown(false);
         applyCloudGroupSelection();
-        showToast(`已切換至：${selectedCloudGroupId} 組`, 'info');
+        showToast(`已切換至：${selectedCloudGroupId} 組（${activeStations.length} 個工作站）`, 'info');
       }
     }
 
@@ -1081,6 +998,7 @@
         groups: {
           [gid]: {
             group_id: displayTitlePrefix,
+            base_group_id: gid,
             timezone: exported.metadata?.timezone || 'Asia/Taipei',
             exported_at: exported.metadata?.exported_at || new Date().toISOString(),
             ...exported
@@ -1117,7 +1035,7 @@
     }
 
     // =========================================================================
-    // 4. UTILITY & STATISTICAL FUNCTIONS
+    // 5. UTILITY & STATISTICAL FUNCTIONS
     // =========================================================================
     function showToast(message, type = 'info') {
       const container = document.getElementById('toastContainer');
@@ -1198,13 +1116,13 @@
     }
 
     // =========================================================================
-    // 5. TIME-WEIGHTED WIP & ACTIVE STATION WIP ANALYTICS ENGINE
+    // 6. DYNAMIC N-STATION ACTIVE WIP & BUFFER TIME-WEIGHTED ANALYTICS ENGINE
     // =========================================================================
-    function buildActiveStationWipSeries(runEvents, baseStartMs, baseEndMs) {
+    function buildActiveStationWipSeries(runEvents, baseStartMs, baseEndMs, stationList) {
       const transitions = [];
       runEvents.forEach(ev => {
-        const st = ev.station_id;
-        if (!['ST01', 'ST02', 'ST03'].includes(st)) return;
+        const st = String(ev.station_id || '').trim().toUpperCase();
+        if (!stationList.includes(st)) return;
         const sMs = new Date(ev.start_time).getTime();
         const fMs = ev.finish_time ? new Date(ev.finish_time).getTime() : baseEndMs;
         if (!isNaN(sMs)) {
@@ -1215,17 +1133,21 @@
         }
       });
 
-      // 同一時間點先處理離站 (-1) 再處理進站 (+1)，避免交接瞬間假性疊高
       transitions.sort((a, b) => (a.timeMs - b.timeMs) || (a.delta - b.delta));
 
-      const counts = { ST01: 0, ST02: 0, ST03: 0 };
-      const points = [{
-        elapsedSec: 0,
-        ST01: 0,
-        ST02: 0,
-        ST03: 0,
-        total: 0
-      }];
+      const counts = {};
+      stationList.forEach(st => { counts[st] = 0; });
+
+      const makePoint = (elapsed) => {
+        const pt = { elapsedSec: elapsed, total: 0 };
+        stationList.forEach(st => {
+          pt[st] = counts[st];
+          pt.total += counts[st];
+        });
+        return pt;
+      };
+
+      const points = [makePoint(0)];
 
       let idx = 0;
       while (idx < transitions.length) {
@@ -1236,43 +1158,43 @@
           idx++;
         }
         const elapsed = Number(((tMs - baseStartMs) / 1000).toFixed(3));
-        const total = counts.ST01 + counts.ST02 + counts.ST03;
         if (elapsed === 0) {
-          points[0] = { elapsedSec: 0, ST01: counts.ST01, ST02: counts.ST02, ST03: counts.ST03, total };
+          points[0] = makePoint(0);
         } else {
-          points.push({ elapsedSec: elapsed, ST01: counts.ST01, ST02: counts.ST02, ST03: counts.ST03, total });
+          points.push(makePoint(elapsed));
         }
       }
 
       const endSec = Number(((baseEndMs - baseStartMs) / 1000).toFixed(3));
       const lastPt = points[points.length - 1];
       if (endSec > lastPt.elapsedSec) {
-        points.push({
-          elapsedSec: endSec,
-          ST01: lastPt.ST01,
-          ST02: lastPt.ST02,
-          ST03: lastPt.ST03,
-          total: lastPt.total
-        });
+        const tailPt = { ...lastPt, elapsedSec: endSec };
+        points.push(tailPt);
       }
 
-      // 計算各工作站與加總之時間加權平均 WIP
-      let area1 = 0, area2 = 0, area3 = 0, areaTot = 0;
+      const areas = {};
+      stationList.forEach(st => { areas[st] = 0; });
+      let areaTot = 0;
       let maxTotal = 0;
+
       for (let i = 0; i < points.length - 1; i++) {
         const dt = Math.max(0, points[i + 1].elapsedSec - points[i].elapsedSec);
-        area1 += points[i].ST01 * dt;
-        area2 += points[i].ST02 * dt;
-        area3 += points[i].ST03 * dt;
+        stationList.forEach(st => {
+          areas[st] += points[i][st] * dt;
+        });
         areaTot += points[i].total * dt;
         if (points[i].total > maxTotal) maxTotal = points[i].total;
       }
+
       const span = Math.max(endSec, 0.001);
+      const avgByStation = {};
+      stationList.forEach(st => {
+        avgByStation[st] = Number((areas[st] / span).toFixed(3));
+      });
+
       return {
         points,
-        avgSt01: Number((area1 / span).toFixed(3)),
-        avgSt02: Number((area2 / span).toFixed(3)),
-        avgSt03: Number((area3 / span).toFixed(3)),
+        avgByStation,
         avgTotal: Number((areaTot / span).toFixed(3)),
         maxTotal
       };
@@ -1286,7 +1208,8 @@
       const events = group.ta1_events || [];
       const results = {};
 
-      // 若 ta4_production_run 為空但 ta1_events 有資料，自動建立虛擬批次以確保工作站 WIP 圖表仍可繪製
+      const lastStation = activeStations[activeStations.length - 1] || 'ST03';
+
       const effectiveRuns = runs.length > 0 ? runs : (events.length > 0 ? [{
         id: 'VIRTUAL-RUN',
         flow_key: `${group.group_id || 'RUN'}-LIVE`,
@@ -1307,35 +1230,43 @@
             return dt !== 0 ? dt : (Number(a.id) - Number(b.id));
           });
 
-        let b1 = 0;
-        let b2 = 0;
+        // Dynamic N-buffer tracking
+        const bufState = {};
+        const bufAreas = {};
+        const bufZeroTime = {};
+        activeBuffers.forEach(b => {
+          bufState[b] = 0;
+          bufAreas[b] = 0;
+          bufZeroTime[b] = 0;
+        });
+
         const initEvents = runEvents.filter(e => e.event_type === 'INIT');
         initEvents.forEach(ie => {
-          if (ie.buffer_id === 'ST01_ST02') b1 = ie.wip_after;
-          if (ie.buffer_id === 'ST02_ST03') b2 = ie.wip_after;
+          if (ie.buffer_id) {
+            bufState[ie.buffer_id] = ie.wip_after;
+            if (!(ie.buffer_id in bufAreas)) {
+              bufAreas[ie.buffer_id] = 0;
+              bufZeroTime[ie.buffer_id] = 0;
+            }
+          }
         });
+
+        const getSumBufWip = () => Object.values(bufState).reduce((s, v) => s + v, 0);
 
         const steps = [];
         let prevTimeMs = runStartMs;
-        let areaB1 = 0;
-        let areaB2 = 0;
-        let zeroTimeB1 = 0;
-        let zeroTimeB2 = 0;
 
         steps.push({
           flowKey: fKey,
           clock: formatClock(run.started_at),
           elapsedSec: 0,
           eventType: initEvents.length > 0 ? 'RUN_START (含 INIT)' : 'RUN_START',
-          bufferId: initEvents.length > 0 ? 'ST01_ST02 & ST02_ST03' : '-',
-          b1Before: 0,
-          b1After: b1,
-          b2Before: 0,
-          b2After: b2,
-          totalWip: b1 + b2,
+          bufferId: initEvents.length > 0 ? initEvents.map(e => e.buffer_id).join(', ') : '-',
+          changeStr: '-',
+          bufSnapshot: { ...bufState },
+          totalWip: getSumBufWip(),
           dtSec: 0,
-          areaB1: 0,
-          areaB2: 0
+          areaTotal: 0
         });
 
         const activeEvents = runEvents.filter(e => e.event_type !== 'INIT');
@@ -1343,50 +1274,55 @@
           const evMs = Math.max(runStartMs, Math.min(runEndMs, new Date(ev.event_time).getTime()));
           const dt = (evMs - prevTimeMs) / 1000;
 
-          areaB1 += b1 * dt;
-          areaB2 += b2 * dt;
-          if (b1 === 0) zeroTimeB1 += dt;
-          if (b2 === 0) zeroTimeB2 += dt;
+          let stepAreaSum = 0;
+          Object.keys(bufState).forEach(bKey => {
+            const a = bufState[bKey] * dt;
+            bufAreas[bKey] = (bufAreas[bKey] || 0) + a;
+            stepAreaSum += a;
+            if (bufState[bKey] === 0) {
+              bufZeroTime[bKey] = (bufZeroTime[bKey] || 0) + dt;
+            }
+          });
 
           const lastStep = steps[steps.length - 1];
           lastStep.dtSec = Number(dt.toFixed(3));
-          lastStep.areaB1 = Number((b1 * dt).toFixed(2));
-          lastStep.areaB2 = Number((b2 * dt).toFixed(2));
+          lastStep.areaTotal = Number(stepAreaSum.toFixed(2));
 
-          const b1Prev = b1;
-          const b2Prev = b2;
-          if (ev.buffer_id === 'ST01_ST02') b1 = ev.wip_after;
-          if (ev.buffer_id === 'ST02_ST03') b2 = ev.wip_after;
+          const prevVal = ev.buffer_id ? (bufState[ev.buffer_id] ?? 0) : 0;
+          if (ev.buffer_id) {
+            bufState[ev.buffer_id] = ev.wip_after;
+          }
 
           steps.push({
             flowKey: fKey,
             clock: formatClock(ev.event_time, ev.event_clock),
             elapsedSec: Number(((evMs - runStartMs) / 1000).toFixed(3)),
             eventType: ev.event_type,
-            bufferId: ev.buffer_id,
-            b1Before: b1Prev,
-            b1After: b1,
-            b2Before: b2Prev,
-            b2After: b2,
-            totalWip: b1 + b2,
+            bufferId: ev.buffer_id || '-',
+            changeStr: ev.buffer_id ? `${prevVal} → ${ev.wip_after}` : '-',
+            bufSnapshot: { ...bufState },
+            totalWip: getSumBufWip(),
             dtSec: 0,
-            areaB1: 0,
-            areaB2: 0
+            areaTotal: 0
           });
 
           prevTimeMs = evMs;
         });
 
         const tailDt = Math.max(0, (runEndMs - prevTimeMs) / 1000);
-        areaB1 += b1 * tailDt;
-        areaB2 += b2 * tailDt;
-        if (b1 === 0) zeroTimeB1 += tailDt;
-        if (b2 === 0) zeroTimeB2 += tailDt;
+        let tailAreaSum = 0;
+        Object.keys(bufState).forEach(bKey => {
+          const a = bufState[bKey] * tailDt;
+          bufAreas[bKey] = (bufAreas[bKey] || 0) + a;
+          tailAreaSum += a;
+          if (bufState[bKey] === 0) {
+            bufZeroTime[bKey] = (bufZeroTime[bKey] || 0) + tailDt;
+          }
+        });
 
         const lastStep = steps[steps.length - 1];
         lastStep.dtSec = Number(tailDt.toFixed(3));
-        lastStep.areaB1 = Number((b1 * tailDt).toFixed(2));
-        lastStep.areaB2 = Number((b2 * tailDt).toFixed(2));
+        lastStep.areaTotal = Number(tailAreaSum.toFixed(2));
 
         steps.push({
           flowKey: fKey,
@@ -1394,14 +1330,11 @@
           elapsedSec: makespanSec,
           eventType: 'RUN_CLOSED',
           bufferId: '-',
-          b1Before: b1,
-          b1After: b1,
-          b2Before: b2,
-          b2After: b2,
-          totalWip: b1 + b2,
+          changeStr: '-',
+          bufSnapshot: { ...bufState },
+          totalWip: getSumBufWip(),
           dtSec: 0,
-          areaB1: 0,
-          areaB2: 0
+          areaTotal: 0
         });
 
         const matchedTa1Events = events.filter(e => {
@@ -1410,12 +1343,11 @@
           return sMs >= runStartMs - 1000 && sMs <= runEndMs + 1000;
         });
 
-        const runFinishUnits = matchedTa1Events.filter(e => e.station_id === 'ST03').length;
-        const stationActiveWip = buildActiveStationWipSeries(matchedTa1Events, runStartMs, runEndMs);
+        const runFinishUnits = matchedTa1Events.filter(e => e.station_id === lastStation).length;
+        const stationActiveWip = buildActiveStationWipSeries(matchedTa1Events, runStartMs, runEndMs, activeStations);
 
-        const avgWipB1 = makespanSec > 0 ? areaB1 / makespanSec : 0;
-        const avgWipB2 = makespanSec > 0 ? areaB2 / makespanSec : 0;
-        const avgTotalWip = avgWipB1 + avgWipB2;
+        const totalAreaAllBuf = Object.values(bufAreas).reduce((s, v) => s + v, 0);
+        const avgTotalWip = makespanSec > 0 ? totalAreaAllBuf / makespanSec : 0;
         const systemCt = runFinishUnits > 0 ? makespanSec / runFinishUnits : 0;
         const lambda = systemCt > 0 ? 1 / systemCt : 0;
         const littlesW = lambda > 0 ? avgTotalWip / lambda : 0;
@@ -1424,17 +1356,10 @@
           flowKey: fKey,
           runId: run.id,
           makespanSec,
-          areaB1: Number(areaB1.toFixed(2)),
-          areaB2: Number(areaB2.toFixed(2)),
-          avgWipB1: Number(avgWipB1.toFixed(3)),
-          avgWipB2: Number(avgWipB2.toFixed(3)),
+          bufAreas,
+          bufZeroTime,
+          endBufState: { ...bufState },
           avgTotalWip: Number(avgTotalWip.toFixed(3)),
-          zeroTimeB1: Number(zeroTimeB1.toFixed(2)),
-          zeroPctB1: makespanSec > 0 ? Number(((zeroTimeB1 / makespanSec) * 100).toFixed(1)) : 0,
-          zeroTimeB2: Number(zeroTimeB2.toFixed(2)),
-          zeroPctB2: makespanSec > 0 ? Number(((zeroTimeB2 / makespanSec) * 100).toFixed(1)) : 0,
-          endWipB1: b1,
-          endWipB2: b2,
           outputUnits: runFinishUnits,
           systemCt: Number(systemCt.toFixed(2)),
           lambda: Number(lambda.toFixed(4)),
@@ -1448,13 +1373,16 @@
     }
 
     // =========================================================================
-    // 6. ANOMALY & DIAGNOSTIC DETECTION ENGINE
+    // 7. ANOMALY & DIAGNOSTIC DETECTION ENGINE (N-STATION AWARE)
     // =========================================================================
     function analyzeAnomalies(group) {
       const events = [...(group.ta1_events || [])].sort(
         (a, b) => new Date(a.start_time) - new Date(b.start_time)
       );
-      const stationOrder = { ST01: 1, ST02: 2, ST03: 3 };
+      const stationOrder = {};
+      activeStations.forEach((st, idx) => { stationOrder[st] = idx + 1; });
+      const finalStation = activeStations[activeStations.length - 1] || 'ST03';
+
       const productHistory = {};
       reverseEventIdsGlobal = new Set();
       unclosedProductIdsGlobal = new Set();
@@ -1473,7 +1401,7 @@
       });
 
       Object.entries(productHistory).forEach(([pid, stations]) => {
-        if (!stations.includes('ST03')) {
+        if (!stations.includes(finalStation)) {
           unclosedProductIdsGlobal.add(pid);
         }
       });
@@ -1499,7 +1427,7 @@
     }
 
     // =========================================================================
-    // 7. MAIN RENDER ORCHESTRATOR
+    // 8. MAIN RENDER ORCHESTRATOR
     // =========================================================================
     function renderDashboard() {
       const groupKeys = Object.keys(currentDb.groups || {});
@@ -1507,8 +1435,15 @@
       const gKey = groupKeys[0];
       activeGroup = currentDb.groups[gKey];
 
+      // Dynamically determine stations & buffers for this group (e.g. G03 -> 7 stations)
+      const resolved = resolveGroupStations(activeGroup, activeGroup.base_group_id || selectedCloudGroupId);
+      activeStations = resolved.stations;
+      activeBuffers = resolved.buffers;
+
       const schemaVer = currentDb.relay_schema_version || activeGroup.relay_schema_version || '3.0';
       document.getElementById('dashboardTitle').textContent = `${activeGroup.group_id} 產線雲端 Digital Shadow 與基準績效診斷看板`;
+      document.getElementById('dashboardSubtitle').textContent = `即時串接 Supabase 五張資料表 (${activeStations.join(' → ')}) ‧ 時間加權 WIP ‧ Little's Law 與跨組基準診斷`;
+      document.getElementById('stationCountBadge').textContent = `工作站數量：${activeStations.length} 站 (${activeStations[0]}~${activeStations[activeStations.length - 1]})`;
       document.getElementById('metaSchemaVersion').textContent = `Supabase 5-Table v${schemaVer}`;
       document.getElementById('metaExportedAt').textContent = formatDateTime(activeGroup.exported_at).slice(0, 19);
 
@@ -1525,6 +1460,8 @@
       // Group Mode Decoding (TA2)
       const ta2List = activeGroup.ta2_station_wip || [];
       const groupModeRow = ta2List.find(r => r.station_id === 'GROUP_MODE') || ta2List[0];
+      let rawModeStr = '模式 #-';
+      let lockCodeStr = '鎖定 #-';
       if (groupModeRow) {
         const decoded = decodeGroupMode(groupModeRow.input_wip, groupModeRow.output_wip);
         document.getElementById('groupInputWip').textContent = groupModeRow.input_wip;
@@ -1534,102 +1471,43 @@
         document.getElementById('groupOutputDecode').textContent = decoded.outputLabel;
         document.getElementById('groupOutputFormula').innerHTML = `<div>${decoded.startLock} × 100 + ${decoded.finishCool}</div><div>Anti-Error</div>`;
         document.getElementById('groupUpdatedAt').textContent = formatDateTime(groupModeRow.updated_at);
-        document.getElementById('topoRawMode').textContent = `模式 #${groupModeRow.input_wip}`;
-        document.getElementById('topoLockCode').textContent = `鎖定 #${groupModeRow.output_wip}`;
+        rawModeStr = `模式 #${groupModeRow.input_wip}`;
+        lockCodeStr = `鎖定 #${groupModeRow.output_wip}`;
       }
 
-      // Topology & Buffer Levels
+      // Topology source badge
       const ta3 = activeGroup.ta3_station_flow || [];
       const topoBadge = document.getElementById('topologySourceBadge');
       if (ta3.length === 0) {
         topoBadge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/35';
-        topoBadge.textContent = '⚠ ta3_station_flow 為空陣列 ‧ 已由 ta4_production_run.flow_snapshot 還原拓撲';
+        topoBadge.textContent = `⚠ ta3_station_flow 為空 ‧ 已自動解析 ${activeStations.length} 站拓撲 (${activeStations[0]}→${activeStations[activeStations.length - 1]})`;
       } else {
         topoBadge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/35';
-        topoBadge.textContent = `✓ 已由雲端 ta3_station_flow 載入 ${ta3.length} 筆站點拓撲定義 (ST01 → ST02 → ST03)`;
+        topoBadge.textContent = `✓ 已載入 ${activeStations.length} 站拓撲 (${activeStations.join(' → ')})`;
       }
 
-      const timeline = [...(activeGroup.ta5_wip_timeline || [])].sort(
-        (a, b) => new Date(a.event_time) - new Date(b.event_time) || (Number(a.id) - Number(b.id))
-      );
-      const buf12Events = timeline.filter(t => t.buffer_id === 'ST01_ST02');
-      const buf23Events = timeline.filter(t => t.buffer_id === 'ST02_ST03');
-      const lastB1 = buf12Events.length ? buf12Events[buf12Events.length - 1] : null;
-      const lastB2 = buf23Events.length ? buf23Events[buf23Events.length - 1] : null;
-      const latestBuf12 = lastB1 ? lastB1.wip_after : 0;
-      const latestBuf23 = lastB2 ? lastB2.wip_after : 0;
-
-      document.getElementById('buf12Wip').textContent = latestBuf12;
-      document.getElementById('buf12Note').textContent = latestBuf12 > 0 ? `⚠ 結案殘留 ${latestBuf12} 組` : '已全數消耗 (清空)';
-      document.getElementById('buf12Time').textContent = lastB1 ? `${formatClock(lastB1.event_time, lastB1.event_clock)} 更新` : '-';
-      document.getElementById('cardBuf12').className = latestBuf12 > 0
-        ? 'w-full rounded-xl bg-amber-500/15 border-2 border-amber-500/70 p-2.5 text-center shadow-lg shadow-amber-500/10'
-        : 'w-full rounded-xl bg-slate-800/90 border border-cyan-500/40 p-2.5 text-center';
-
-      document.getElementById('buf23Wip').textContent = latestBuf23;
-      document.getElementById('buf23Note').textContent = latestBuf23 === 0 ? '已全數消耗 (清空)' : `結案殘留 ${latestBuf23} 組`;
-      document.getElementById('buf23Time').textContent = lastB2 ? `${formatClock(lastB2.event_time, lastB2.event_clock)} 更新` : '-';
-      document.getElementById('cardBuf23').className = latestBuf23 > 0
-        ? 'w-full rounded-xl bg-amber-500/15 border-2 border-amber-500/70 p-2.5 text-center shadow-lg shadow-amber-500/10'
-        : 'w-full rounded-xl bg-slate-800/90 border border-cyan-500/40 p-2.5 text-center';
-
-      const st03Events = events.filter(e => e.station_id === 'ST03');
-      document.getElementById('topoTotalOutput').textContent = `${st03Events.length} 組`;
-      const batchCounts = {};
-      st03Events.forEach(e => {
-        const p = getProductBatchPrefix(e.product_id).replace('TEST', 'T');
-        batchCounts[p] = (batchCounts[p] || 0) + 1;
-      });
-      document.getElementById('topoOutputBreakdown').textContent = Object.entries(batchCounts).map(([k, v]) => `${k}:${v}`).join(' + ') || '-';
-
-      // Station KPIs
-      ['ST01', 'ST02', 'ST03'].forEach(st => {
-        const durations = events.filter(e => e.station_id === st).map(e => Number(e.duration_sec));
+      // Compute Station KPIs across all dynamic stations
+      stationStatsCache = {};
+      activeStations.forEach(st => {
+        const durations = events.filter(e => String(e.station_id || '').toUpperCase() === st).map(e => Number(e.duration_sec));
         stationStatsCache[st] = computeDetailedStats(durations);
       });
 
-      const means = [
-        { id: 'ST01', val: stationStatsCache.ST01.mean },
-        { id: 'ST02', val: stationStatsCache.ST02.mean },
-        { id: 'ST03', val: stationStatsCache.ST03.mean }
-      ].sort((a, b) => b.val - a.val);
-      const bottleneckId = means[0].id;
-      const fastestId = means[means.length - 1].id;
+      const nonZeroMeans = activeStations
+        .map(st => ({ id: st, val: stationStatsCache[st].mean }))
+        .filter(x => x.val > 0)
+        .sort((a, b) => b.val - a.val);
 
-      ['ST01', 'ST02', 'ST03'].forEach(st => {
-        const s = stationStatsCache[st];
-        const isBn = st === bottleneckId;
-        const isFast = st === fastestId;
-        document.getElementById(`topo${st[0] + st.slice(1).toLowerCase()}Mean`).textContent = `${s.mean.toFixed(2)}s`;
-        document.getElementById(`topo${st[0] + st.slice(1).toLowerCase()}Cv`).textContent = `${s.cv.toFixed(1)}%`;
-        document.getElementById(`topo${st[0] + st.slice(1).toLowerCase()}Count`).textContent = `${s.count} 組`;
+      const bottleneckId = nonZeroMeans.length > 0 ? nonZeroMeans[0].id : activeStations[0];
+      const fastestId = nonZeroMeans.length > 0 ? nonZeroMeans[nonZeroMeans.length - 1].id : activeStations[activeStations.length - 1];
 
-        const card = document.getElementById(`cardTopo${st[0] + st.slice(1).toLowerCase()}`);
-        const badge = document.getElementById(`badgeTopo${st[0] + st.slice(1).toLowerCase()}`);
-        if (isBn) {
-          card.className = 'col-span-2 rounded-2xl bg-slate-900 border-2 bottleneck-pulse p-4 relative';
-          badge.className = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40';
-          badge.textContent = '主要瓶頸站';
-        } else if (isFast) {
-          card.className = 'col-span-2 rounded-2xl bg-slate-900 border border-emerald-500/50 p-4 relative';
-          badge.className = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-          badge.textContent = '節拍最快站';
-        } else {
-          card.className = 'col-span-2 rounded-2xl bg-slate-900 border border-amber-500/60 p-4 relative';
-          badge.className = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40';
-          badge.textContent = s.cv > 35 ? '次要瓶頸/高CV' : '中間工站';
-        }
-      });
+      // Render Dynamic Visual Pipeline Topology
+      renderDynamicTopology(events, bottleneckId, fastestId, rawModeStr, lockCodeStr);
 
-      ['ST01', 'ST02', 'ST03'].forEach(st => {
-        const key = st[0] + st.slice(1).toLowerCase();
-        const slider = document.getElementById(`sim${key}Slider`);
-        const baseVal = stationStatsCache[st].mean || 10;
-        slider.max = Math.max(baseVal, 5).toFixed(2);
-        slider.value = baseVal.toFixed(2);
-        document.getElementById(`sim${key}BaseLabel`).textContent = `基準: ${baseVal.toFixed(2)}s`;
-      });
+      // Render Dynamic Simulator Sliders
+      renderDynamicSimulatorSliders();
 
+      // Compute Time-Weighted & Active Station Analytics
       computedBatchAnalytics = computeTimeWeightedWipAnalytics(activeGroup);
       const batchKeys = Object.keys(computedBatchAnalytics);
       if (!batchKeys.includes(currentWipBatchMode) && currentWipBatchMode !== 'ALL') {
@@ -1637,6 +1515,7 @@
       }
       renderBatchSwitcher(batchKeys);
 
+      // Populate Module 5 Filters dynamically
       const batchSelect = document.getElementById('eventBatchFilter');
       const prevBatchFilter = batchSelect.value;
       const prefixes = [...new Set(events.map(e => getProductBatchPrefix(e.product_id)))].sort();
@@ -1645,6 +1524,11 @@
           const cnt = events.filter(e => getProductBatchPrefix(e.product_id) === p).length;
           return `<option value="${p}" ${prevBatchFilter === p ? 'selected' : ''}>${activeGroup.group_id} (${p}, ${cnt} 筆)</option>`;
         }).join('');
+
+      const stSelect = document.getElementById('eventStationFilter');
+      const prevStFilter = stSelect.value;
+      stSelect.innerHTML = `<option value="ALL">工站篩選：全部工站 (${activeStations.length}站)</option>` +
+        activeStations.map(st => `<option value="${st}" ${prevStFilter === st ? 'selected' : ''}>${st}</option>`).join('');
 
       const anomalies = analyzeAnomalies(activeGroup);
       renderWipModule();
@@ -1656,8 +1540,148 @@
       renderEventsTable();
     }
 
+    function renderDynamicTopology(events, bottleneckId, fastestId, rawModeStr, lockCodeStr) {
+      const container = document.getElementById('dynamicTopologyContainer');
+      const timeline = [...(activeGroup.ta5_wip_timeline || [])].sort(
+        (a, b) => new Date(a.event_time) - new Date(b.event_time) || (Number(a.id) - Number(b.id))
+      );
+
+      let html = `
+        <div class="w-28 shrink-0 flex flex-col items-center justify-center p-3 rounded-xl bg-slate-900/90 border border-slate-700 text-center">
+          <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">起點投料</span>
+          <span class="text-sm font-mono font-bold text-cyan-400 mt-1">RAW IN</span>
+          <span class="text-[10px] font-mono text-slate-400 mt-1">${rawModeStr}</span>
+          <span class="text-[9px] text-slate-500">起點 WIP: 9999</span>
+        </div>
+        <div class="w-8 shrink-0 flex items-center justify-center">
+          <div class="flow-arrow w-full"></div>
+        </div>
+      `;
+
+      activeStations.forEach((st, idx) => {
+        const s = stationStatsCache[st] || { mean: 0, cv: 0, count: 0 };
+        const isBn = st === bottleneckId && s.mean > 0;
+        const isFast = st === fastestId && s.mean > 0 && st !== bottleneckId;
+
+        let cardClass = 'w-44 shrink-0 rounded-2xl bg-slate-900 border border-slate-700/80 p-3.5 relative';
+        let badgeClass = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-slate-800 text-slate-300 border border-slate-700';
+        let badgeText = `工站 #${idx + 1}`;
+        let meanTextClass = 'text-cyan-300 font-bold';
+
+        if (isBn) {
+          cardClass = 'w-44 shrink-0 rounded-2xl bg-slate-900 border-2 bottleneck-pulse p-3.5 relative';
+          badgeClass = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40';
+          badgeText = '主要瓶頸站';
+          meanTextClass = 'text-rose-300 font-bold';
+        } else if (isFast) {
+          cardClass = 'w-44 shrink-0 rounded-2xl bg-slate-900 border border-emerald-500/50 p-3.5 relative';
+          badgeClass = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+          badgeText = '節拍最快站';
+          meanTextClass = 'text-emerald-300 font-bold';
+        } else if (s.cv > 35) {
+          cardClass = 'w-44 shrink-0 rounded-2xl bg-slate-900 border border-amber-500/60 p-3.5 relative';
+          badgeClass = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40';
+          badgeText = '高波動工站';
+          meanTextClass = 'text-amber-300 font-bold';
+        }
+
+        html += `
+          <div class="${cardClass}">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full ${s.count > 0 ? 'bg-cyan-400' : 'bg-slate-600'}"></span>
+                <span class="text-base font-mono font-bold text-white">${st}</span>
+              </div>
+              <span class="${badgeClass}">${badgeText}</span>
+            </div>
+            <div class="text-[10px] font-mono text-slate-400 mb-1.5">狀態：<span class="text-slate-200">${s.count > 0 ? 'RECORDED' : 'NO DATA'}</span></div>
+            <div class="text-xs text-slate-400 space-y-1 font-mono border-t border-slate-800 pt-1.5">
+              <div class="flex justify-between"><span>Mean CT:</span><span class="${meanTextClass}">${s.mean > 0 ? s.mean.toFixed(2) + 's' : '-'}</span></div>
+              <div class="flex justify-between"><span>CV 波動:</span><span class="text-slate-200">${s.mean > 0 ? s.cv.toFixed(1) + '%' : '-'}</span></div>
+              <div class="flex justify-between"><span>完工樣本:</span><span class="text-slate-200">${s.count} 組</span></div>
+            </div>
+          </div>
+        `;
+
+        // Add Buffer between stations
+        if (idx < activeStations.length - 1) {
+          const bufId = `${st}_${activeStations[idx + 1]}`;
+          const bufEvents = timeline.filter(t => t.buffer_id === bufId);
+          const lastBuf = bufEvents.length ? bufEvents[bufEvents.length - 1] : null;
+          const latestWip = lastBuf ? lastBuf.wip_after : 0;
+          const bufCardClass = latestWip > 0
+            ? 'w-full rounded-xl bg-amber-500/15 border-2 border-amber-500/70 p-2 text-center shadow-lg shadow-amber-500/10'
+            : 'w-full rounded-xl bg-slate-800/90 border border-cyan-500/40 p-2 text-center';
+
+          html += `
+            <div class="w-28 shrink-0 flex flex-col items-center">
+              <div class="${bufCardClass}">
+                <span class="block text-[10px] font-mono text-cyan-300 font-bold">Buffer ${idx + 1}</span>
+                <span class="block text-[9px] font-mono text-cyan-200/80">${bufId}</span>
+                <div class="my-1 flex items-center justify-center gap-1">
+                  <span class="text-[11px] text-slate-300">WIP =</span>
+                  <span class="text-base font-mono font-bold text-cyan-400">${latestWip}</span>
+                  <span class="text-[10px] text-cyan-300">組</span>
+                </div>
+                <span class="block text-[9px] leading-tight text-cyan-100 bg-cyan-500/20 rounded px-1 py-0.5 font-semibold">
+                  ${latestWip > 0 ? `殘留 ${latestWip} 組` : '已清空'}
+                </span>
+              </div>
+              <div class="flow-arrow w-full mt-2"></div>
+            </div>
+          `;
+        }
+      });
+
+      const finalSt = activeStations[activeStations.length - 1];
+      const finalEvents = events.filter(e => String(e.station_id || '').toUpperCase() === finalSt);
+      const batchCounts = {};
+      finalEvents.forEach(e => {
+        const p = getProductBatchPrefix(e.product_id).replace('TEST', 'T');
+        batchCounts[p] = (batchCounts[p] || 0) + 1;
+      });
+      const breakdownStr = Object.entries(batchCounts).map(([k, v]) => `${k}:${v}`).join(' + ') || '-';
+
+      html += `
+        <div class="w-8 shrink-0 flex items-center justify-center">
+          <div class="flow-arrow w-full"></div>
+        </div>
+        <div class="w-28 shrink-0 flex flex-col items-center justify-center p-3 rounded-xl bg-slate-900/90 border border-emerald-500/40 text-center">
+          <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">終點產出 (${finalSt})</span>
+          <span class="text-lg font-mono font-bold text-emerald-400 mt-1">${finalEvents.length} 組</span>
+          <span class="text-[9px] font-mono text-slate-400 mt-0.5">${breakdownStr}</span>
+          <span class="text-[9px] font-mono text-indigo-300">${lockCodeStr}</span>
+        </div>
+      `;
+
+      container.innerHTML = html;
+    }
+
+    function renderDynamicSimulatorSliders() {
+      const container = document.getElementById('dynamicSimulatorSliders');
+      container.innerHTML = activeStations.map((st, idx) => {
+        const pal = STATION_PALETTE[idx % STATION_PALETTE.length];
+        const baseVal = stationStatsCache[st]?.mean || 10;
+        const maxVal = Math.max(baseVal, 5).toFixed(2);
+        return `
+          <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-semibold ${pal.text}">${st} 目標平均工時</span>
+              <span class="font-mono font-bold text-white"><span id="simNewCt_${st}">${baseVal.toFixed(2)}s</span> <span class="text-slate-400 text-[11px]">(<span id="simPct_${st}">0</span>%)</span></span>
+            </div>
+            <input type="range" id="simSlider_${st}" min="3.0" max="${maxVal}" value="${baseVal.toFixed(2)}" step="0.05" oninput="updateSimulator()"
+              class="w-full ${pal.accent} cursor-pointer h-2 bg-slate-700 rounded-lg" />
+            <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
+              <span>下限: 3.00s</span>
+              <span>基準: ${baseVal.toFixed(2)}s</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     // =========================================================================
-    // 8. MODULE 2 RENDERING (ACTIVE STATION WIP CHARTS + BUFFER WIP CHART)
+    // 9. MODULE 2 RENDERING (ACTIVE STATION WIP SUM & PER-STATION CHARTS)
     // =========================================================================
     function renderBatchSwitcher(batchKeys) {
       const container = document.getElementById('batchSwitcherContainer');
@@ -1692,15 +1716,15 @@
         cardsContainer.innerHTML = '';
         if (wipChartInstance) wipChartInstance.destroy();
         if (stationTotalWipChartInstance) stationTotalWipChartInstance.destroy();
-        if (st01WipChartInstance) st01WipChartInstance.destroy();
-        if (st02WipChartInstance) st02WipChartInstance.destroy();
-        if (st03WipChartInstance) st03WipChartInstance.destroy();
+        Object.values(individualStationChartInstances).forEach(inst => inst && inst.destroy());
+        individualStationChartInstances = {};
+        document.getElementById('individualStationChartsGrid').innerHTML = '';
         document.getElementById('wipCalcTableBody').innerHTML = '';
         return;
       }
 
       if (currentWipBatchMode === 'ALL') {
-        document.getElementById('wipChartTitle').textContent = `全部場次對比（${keys.join(' vs. ')} 站間合計 WIP 階梯對照）`;
+        document.getElementById('wipChartTitle').textContent = `全部場次對比（${keys.join(' vs. ')} 站間合計緩衝 WIP 階梯對照）`;
         cardsContainer.innerHTML = keys.map((k, idx) => {
           const b = computedBatchAnalytics[k];
           const borderColors = ['border-cyan-500/35', 'border-amber-500/35', 'border-indigo-500/35'];
@@ -1713,8 +1737,8 @@
               </div>
               <div class="text-2xl font-mono font-bold text-white">${b.avgTotalWip.toFixed(3)} <span class="text-xs font-normal text-slate-400">組</span></div>
               <div class="mt-2 text-[11px] font-mono text-slate-300 flex justify-between border-t border-slate-800 pt-1.5">
-                <span>B1: ${b.avgWipB1.toFixed(3)} 組 (缺料 ${b.zeroPctB1}%)</span>
-                <span>B2: ${b.avgWipB2.toFixed(3)} 組 (產出 ${b.outputUnits} 組)</span>
+                <span>系統 CT: ${b.systemCt.toFixed(2)}s</span>
+                <span>終點產出: ${b.outputUnits} 組</span>
               </div>
             </div>
           `;
@@ -1722,49 +1746,61 @@
       } else {
         const b = computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[keys[0]];
         document.getElementById('wipChartTitle').textContent = `${b.flowKey} 站間緩衝區在製品階梯時序圖（Makespan ${b.makespanSec.toFixed(3)}s）`;
+
+        const firstBuf = activeBuffers[0] || 'ST01_ST02';
+        const secondBuf = activeBuffers[1] || 'ST02_ST03';
+        const area1 = b.bufAreas[firstBuf] || 0;
+        const area2 = b.bufAreas[secondBuf] || 0;
+        const avg1 = b.makespanSec > 0 ? area1 / b.makespanSec : 0;
+        const avg2 = b.makespanSec > 0 ? area2 / b.makespanSec : 0;
+        const z1 = b.bufZeroTime[firstBuf] || 0;
+        const z2 = b.bufZeroTime[secondBuf] || 0;
+        const end1 = b.endBufState[firstBuf] || 0;
+        const end2 = b.endBufState[secondBuf] || 0;
+
         cardsContainer.innerHTML = `
           <div class="glass-card rounded-2xl p-4 border border-cyan-500/40">
             <div class="flex items-center justify-between mb-1">
-              <span class="text-xs font-bold text-cyan-300">ST01_ST02 (Buffer 1) 時間加權平均 WIP</span>
-              <span class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono text-[10px]">累計 ${b.areaB1.toFixed(2)} 組·秒</span>
+              <span class="text-xs font-bold text-cyan-300">${firstBuf} (Buffer 1) 時間加權平均 WIP</span>
+              <span class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono text-[10px]">累計 ${area1.toFixed(2)} 組·秒</span>
             </div>
             <div class="flex items-baseline gap-2 my-1">
-              <span class="text-2xl font-mono font-bold text-white">${b.avgWipB1.toFixed(3)}</span>
+              <span class="text-2xl font-mono font-bold text-white">${avg1.toFixed(3)}</span>
               <span class="text-xs text-slate-400">組</span>
             </div>
             <div class="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-300 border-t border-slate-800 pt-2 mt-1">
-              <div>零水位缺料：<span class="text-rose-300 font-bold">${b.zeroTimeB1.toFixed(2)}s (${b.zeroPctB1}%)</span></div>
-              <div class="text-right">結束水位：<span class="${b.endWipB1 > 0 ? 'text-amber-300' : 'text-emerald-300'} font-bold">殘留 ${b.endWipB1} 組</span></div>
+              <div>零水位缺料：<span class="text-rose-300 font-bold">${z1.toFixed(2)}s (${b.makespanSec > 0 ? ((z1 / b.makespanSec) * 100).toFixed(1) : '0.0'}%)</span></div>
+              <div class="text-right">結束水位：<span class="${end1 > 0 ? 'text-amber-300' : 'text-emerald-300'} font-bold">殘留 ${end1} 組</span></div>
             </div>
           </div>
 
           <div class="glass-card rounded-2xl p-4 border border-amber-500/40">
             <div class="flex items-center justify-between mb-1">
-              <span class="text-xs font-bold text-amber-300">ST02_ST03 (Buffer 2) 時間加權平均 WIP</span>
-              <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-mono text-[10px]">累計 ${b.areaB2.toFixed(2)} 組·秒</span>
+              <span class="text-xs font-bold text-amber-300">${secondBuf} (Buffer 2) 時間加權平均 WIP</span>
+              <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-mono text-[10px]">累計 ${area2.toFixed(2)} 組·秒</span>
             </div>
             <div class="flex items-baseline gap-2 my-1">
-              <span class="text-2xl font-mono font-bold text-white">${b.avgWipB2.toFixed(3)}</span>
+              <span class="text-2xl font-mono font-bold text-white">${avg2.toFixed(3)}</span>
               <span class="text-xs text-slate-400">組</span>
             </div>
             <div class="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-300 border-t border-slate-800 pt-2 mt-1">
-              <div>零水位缺料：<span class="text-cyan-300 font-bold">${b.zeroTimeB2.toFixed(2)}s (${b.zeroPctB2}%)</span></div>
-              <div class="text-right">結束水位：<span class="${b.endWipB2 > 0 ? 'text-amber-300' : 'text-emerald-300'} font-bold">殘留 ${b.endWipB2} 組</span></div>
+              <div>零水位缺料：<span class="text-cyan-300 font-bold">${z2.toFixed(2)}s (${b.makespanSec > 0 ? ((z2 / b.makespanSec) * 100).toFixed(1) : '0.0'}%)</span></div>
+              <div class="text-right">結束水位：<span class="${end2 > 0 ? 'text-amber-300' : 'text-emerald-300'} font-bold">殘留 ${end2} 組</span></div>
             </div>
           </div>
 
           <div class="glass-card rounded-2xl p-4 border border-indigo-500/40">
             <div class="flex items-center justify-between mb-1">
-              <span class="text-xs font-bold text-indigo-300">${b.flowKey} 整體站間平均 WIP (Total L_buf)</span>
+              <span class="text-xs font-bold text-indigo-300">${b.flowKey} 全線緩衝區平均 WIP (${activeBuffers.length} 個緩衝區)</span>
               <span class="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 font-mono text-[10px]">Makespan ${b.makespanSec.toFixed(3)}s</span>
             </div>
             <div class="flex items-baseline gap-2 my-1">
               <span class="text-2xl font-mono font-bold text-indigo-300">${b.avgTotalWip.toFixed(3)}</span>
-              <span class="text-xs text-slate-400">組 (B1 + B2)</span>
+              <span class="text-xs text-slate-400">組</span>
             </div>
             <div class="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-300 border-t border-slate-800 pt-2 mt-1">
               <div>系統 CT：<span class="text-white font-bold">${b.systemCt.toFixed(2)}s/組</span></div>
-              <div class="text-right">產出組數：<span class="text-emerald-300 font-bold">${b.outputUnits} 組</span></div>
+              <div class="text-right">終點產出：<span class="text-emerald-300 font-bold">${b.outputUnits} 組</span></div>
             </div>
           </div>
         `;
@@ -1782,18 +1818,17 @@
       const targetKey = currentWipBatchMode === 'ALL' ? keys[0] : (computedBatchAnalytics[currentWipBatchMode] ? currentWipBatchMode : keys[0]);
       const batch = computedBatchAnalytics[targetKey];
       const sw = batch.stationActiveWip;
+      const stationSumFormula = activeStations.join(' + ');
 
-      document.getElementById('stationWipChartTitle').textContent = `${batch.flowKey} 全工作站當下加工 WIP 加總時序圖（ST01 + ST02 + ST03）`;
+      document.getElementById('stationWipChartTitle').textContent = `${batch.flowKey} 全工作站當下加工 WIP 加總時序圖（${activeStations.length} 站加總）`;
+      document.getElementById('stationTotalWipLabel').textContent = `① 所有工作站當下 WIP 加總（Total Active Station WIP = ${stationSumFormula}）`;
+      document.getElementById('individualStationsCountTag').textContent = `${selectedCloudGroupId} 共 ${activeStations.length} 個工作站 (${activeStations[0]}~${activeStations[activeStations.length - 1]})`;
+
       document.getElementById('stationWipSummaryBadges').innerHTML = `
         <span class="px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-300 border border-purple-500/35">全站加總平均 WIP: ${sw.avgTotal} 組</span>
         <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">同時加工峰值: ${sw.maxTotal} 組</span>
       `;
 
-      document.getElementById('st01UtilBadge').textContent = `平均 WIP: ${sw.avgSt01} 組 (稼動 ${(sw.avgSt01 * 100).toFixed(1)}%)`;
-      document.getElementById('st02UtilBadge').textContent = `平均 WIP: ${sw.avgSt02} 組 (稼動 ${(sw.avgSt02 * 100).toFixed(1)}%)`;
-      document.getElementById('st03UtilBadge').textContent = `平均 WIP: ${sw.avgSt03} 組 (稼動 ${(sw.avgSt03 * 100).toFixed(1)}%)`;
-
-      // 調整全工作站加總主圖寬度（若時長超過 500s 自動加寬可橫向捲動）
       const totalInnerBox = document.getElementById('stationTotalWipInnerBox');
       if (batch.makespanSec > 500) {
         const targetWidth = Math.max(1100, Math.ceil(batch.makespanSec / 20) * 34);
@@ -1802,7 +1837,7 @@
         totalInnerBox.style.width = '100%';
       }
 
-      // 1. 全工作站加總階梯圖
+      // 1. 全工作站加總主圖 (X = 時間, Y = 所有工作站加總 WIP)
       const totalCtx = document.getElementById('stationTotalWipChart').getContext('2d');
       if (stationTotalWipChartInstance) stationTotalWipChartInstance.destroy();
 
@@ -1810,7 +1845,7 @@
         type: 'line',
         data: {
           datasets: [{
-            label: '全工作站加總 WIP (ST01 + ST02 + ST03)',
+            label: `全工作站加總 WIP (${stationSumFormula})`,
             data: sw.points.map(p => ({ x: p.elapsedSec, y: p.total, meta: p })),
             borderColor: '#a855f7',
             backgroundColor: 'rgba(168, 85, 247, 0.18)',
@@ -1836,7 +1871,8 @@
                 title: (items) => `時間：${Number(items[0].parsed.x).toFixed(3)} 秒`,
                 afterBody: (items) => {
                   const m = items[0].raw?.meta;
-                  return m ? [`ST01: ${m.ST01} 組 | ST02: ${m.ST02} 組 | ST03: ${m.ST03} 組`] : '';
+                  if (!m) return '';
+                  return [activeStations.map(st => `${st}:${m[st] ?? 0}`).join(' | ')];
                 }
               }
             }
@@ -1858,7 +1894,7 @@
             },
             y: {
               min: 0,
-              suggestedMax: 3,
+              suggestedMax: Math.max(3, sw.maxTotal + 1),
               title: { display: true, text: '加總 WIP 數量 (組)', color: '#94a3b8', font: { size: 11 } },
               ticks: { stepSize: 1, color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 } },
               grid: { color: 'rgba(51, 65, 85, 0.35)' }
@@ -1867,18 +1903,41 @@
         }
       });
 
-      // 2. 各工作站獨立圖表繪製函式 (X軸=時間, Y軸=WIP數量)
-      const renderSingleStationChart = (canvasId, oldInstance, stationKey, label, strokeColor, fillColor) => {
-        const ctx = document.getElementById(canvasId).getContext('2d');
-        if (oldInstance) oldInstance.destroy();
-        return new Chart(ctx, {
+      // 2. 動態產生各工作站獨立圖表卡片 (例如 G03 會產生 ST01..ST07 共 7 張圖)
+      Object.values(individualStationChartInstances).forEach(inst => inst && inst.destroy());
+      individualStationChartInstances = {};
+
+      const gridContainer = document.getElementById('individualStationChartsGrid');
+      gridContainer.innerHTML = activeStations.map((st, idx) => {
+        const pal = STATION_PALETTE[idx % STATION_PALETTE.length];
+        const avgSt = sw.avgByStation[st] ?? 0;
+        const utilPct = (avgSt * 100).toFixed(1);
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-900/85 border ${pal.cardBorder}">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold ${pal.text} font-mono">${st} 工作站 WIP</span>
+              <span class="text-[10px] font-mono text-slate-400">平均 ${avgSt} 組 (${utilPct}%)</span>
+            </div>
+            <div class="relative h-44 w-full">
+              <canvas id="stationChart_${st}"></canvas>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      activeStations.forEach((st, idx) => {
+        const pal = STATION_PALETTE[idx % STATION_PALETTE.length];
+        const canvasEl = document.getElementById(`stationChart_${st}`);
+        if (!canvasEl) return;
+        const ctx = canvasEl.getContext('2d');
+        individualStationChartInstances[st] = new Chart(ctx, {
           type: 'line',
           data: {
             datasets: [{
-              label,
-              data: sw.points.map(p => ({ x: p.elapsedSec, y: p[stationKey] })),
-              borderColor: strokeColor,
-              backgroundColor: fillColor,
+              label: `${st} WIP`,
+              data: sw.points.map(p => ({ x: p.elapsedSec, y: p[st] ?? 0 })),
+              borderColor: pal.border,
+              backgroundColor: pal.bg,
               borderWidth: 2,
               stepped: 'after',
               fill: true,
@@ -1896,7 +1955,7 @@
                 backgroundColor: 'rgba(15, 23, 42, 0.96)',
                 callbacks: {
                   title: (items) => `時間：${Number(items[0].parsed.x).toFixed(2)}s`,
-                  label: (item) => `${stationKey} WIP：${item.parsed.y} 組`
+                  label: (item) => `${st} WIP：${item.parsed.y} 組`
                 }
               }
             },
@@ -1905,7 +1964,7 @@
                 type: 'linear',
                 min: 0,
                 title: { display: true, text: '時間 (s)', color: '#64748b', font: { size: 10 } },
-                ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 8 },
+                ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 7 },
                 grid: { color: 'rgba(51, 65, 85, 0.25)' }
               },
               y: {
@@ -1918,11 +1977,7 @@
             }
           }
         });
-      };
-
-      st01WipChartInstance = renderSingleStationChart('st01WipChart', st01WipChartInstance, 'ST01', 'ST01 WIP', '#f43f5e', 'rgba(244, 63, 94, 0.18)');
-      st02WipChartInstance = renderSingleStationChart('st02WipChart', st02WipChartInstance, 'ST02', 'ST02 WIP', '#f59e0b', 'rgba(245, 158, 11, 0.18)');
-      st03WipChartInstance = renderSingleStationChart('st03WipChart', st03WipChartInstance, 'ST03', 'ST03 WIP', '#10b981', 'rgba(16, 185, 129, 0.18)');
+      });
     }
 
     function renderWipStepChart() {
@@ -1934,20 +1989,15 @@
       let maxMakespan = 0;
 
       if (currentWipBatchMode === 'ALL') {
-        const palette = [
-          { border: '#06b6d4', bg: 'rgba(6, 182, 212, 0.12)' },
-          { border: '#f59e0b', bg: 'rgba(245, 158, 11, 0.12)' },
-          { border: '#a855f7', bg: 'rgba(168, 85, 247, 0.12)' }
-        ];
         datasets = keys.map((k, idx) => {
           const b = computedBatchAnalytics[k];
           maxMakespan = Math.max(maxMakespan, b.makespanSec);
-          const c = palette[idx % palette.length];
+          const pal = STATION_PALETTE[(idx + 3) % STATION_PALETTE.length];
           return {
-            label: `${b.flowKey} 合計站間 WIP (B1+B2)`,
+            label: `${b.flowKey} 合計站間緩衝 WIP`,
             data: b.steps.map(s => ({ x: s.elapsedSec, y: s.totalWip })),
-            borderColor: c.border,
-            backgroundColor: c.bg,
+            borderColor: pal.border,
+            backgroundColor: pal.bg,
             borderWidth: 2.5,
             stepped: 'after',
             fill: true,
@@ -1957,30 +2007,23 @@
       } else {
         const b = computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[keys[0]];
         maxMakespan = b.makespanSec;
-        datasets = [
-          {
-            label: 'ST01_ST02 緩衝區 (Buffer 1, 組)',
-            data: b.steps.map(s => ({ x: s.elapsedSec, y: s.b1After, meta: s })),
-            borderColor: '#06b6d4',
-            backgroundColor: 'rgba(6, 182, 212, 0.15)',
-            borderWidth: 2.5,
+        const bufKeys = Object.keys(b.bufAreas);
+        const listToPlot = bufKeys.length > 0 ? bufKeys : activeBuffers;
+
+        datasets = listToPlot.map((bufId, idx) => {
+          const pal = STATION_PALETTE[(idx + 3) % STATION_PALETTE.length];
+          return {
+            label: `${bufId} 緩衝區 (Buffer ${idx + 1}, 組)`,
+            data: b.steps.map(s => ({ x: s.elapsedSec, y: s.bufSnapshot[bufId] ?? 0, meta: s })),
+            borderColor: pal.border,
+            backgroundColor: pal.bg,
+            borderWidth: 2.2,
             stepped: 'after',
-            fill: true,
-            pointRadius: 3.5,
-            pointBackgroundColor: '#06b6d4'
-          },
-          {
-            label: 'ST02_ST03 緩衝區 (Buffer 2, 組)',
-            data: b.steps.map(s => ({ x: s.elapsedSec, y: s.b2After, meta: s })),
-            borderColor: '#f59e0b',
-            backgroundColor: 'rgba(245, 158, 11, 0.14)',
-            borderWidth: 2.5,
-            stepped: 'after',
-            fill: true,
-            pointRadius: 3.5,
-            pointBackgroundColor: '#f59e0b'
-          }
-        ];
+            fill: listToPlot.length <= 3,
+            pointRadius: 3,
+            pointBackgroundColor: pal.border
+          };
+        });
       }
 
       const innerBox = document.getElementById('wipChartInnerBox');
@@ -2000,7 +2043,7 @@
           animation: false,
           interaction: { mode: 'nearest', axis: 'x', intersect: false },
           plugins: {
-            legend: { labels: { color: '#cbd5e1', font: { family: 'Inter, Noto Sans TC', size: 12 } } },
+            legend: { labels: { color: '#cbd5e1', font: { family: 'Inter, Noto Sans TC', size: 11 } } },
             tooltip: {
               backgroundColor: 'rgba(15, 23, 42, 0.96)',
               titleColor: '#f8fafc',
@@ -2063,27 +2106,27 @@
           <td class="py-2 px-3 text-right text-white font-semibold">${r.elapsedSec.toFixed(3)}</td>
           <td class="py-2 px-3 text-slate-300">${r.eventType}</td>
           <td class="py-2 px-3 text-slate-400">${r.bufferId}</td>
-          <td class="py-2 px-3 text-center text-cyan-300">${r.b1Before} → ${r.b1After}</td>
-          <td class="py-2 px-3 text-center text-amber-300">${r.b2Before} → ${r.b2After}</td>
+          <td class="py-2 px-3 text-right text-cyan-300">${r.changeStr}</td>
           <td class="py-2 px-3 text-right font-bold text-white">${r.totalWip}</td>
           <td class="py-2 px-3 text-right text-slate-300">${r.dtSec.toFixed(3)}</td>
-          <td class="py-2 px-3 text-right text-cyan-200">${r.areaB1.toFixed(2)}</td>
-          <td class="py-2 px-3 text-right text-amber-200">${r.areaB2.toFixed(2)}</td>
+          <td class="py-2 px-3 text-right text-amber-200">${r.areaTotal.toFixed(2)}</td>
         </tr>
       `).join('');
     }
 
     // =========================================================================
-    // 9. MODULE 3 & 4 & 5 RENDERING
+    // 10. MODULE 3 & 4 & 5 RENDERING (N-STATION DYNAMIC)
     // =========================================================================
     function renderKpiSection(bottleneckId, fastestId) {
-      const totalN = stationStatsCache.ST01.count + stationStatsCache.ST02.count + stationStatsCache.ST03.count;
-      document.getElementById('kpiTotalSampleBadge').textContent = `n = ${totalN} 筆作業`;
+      const totalN = activeStations.reduce((sum, st) => sum + (stationStatsCache[st]?.count || 0), 0);
+      document.getElementById('kpiTotalSampleBadge').textContent = `n = ${totalN} 筆作業 (${activeStations.length}站)`;
 
-      const rows = ['ST01', 'ST02', 'ST03'].map(id => {
-        const stats = stationStatsCache[id];
+      const rows = activeStations.map(id => {
+        const stats = stationStatsCache[id] || { count: 0, mean: 0, median: 0, min: 0, max: 0, sd: 0, cv: 0 };
         let badge = '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-sans text-[11px] font-semibold">中間平衡站</span>';
-        if (id === bottleneckId) {
+        if (stats.count === 0) {
+          badge = '<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-sans text-[11px]">尚無完工樣本</span>';
+        } else if (id === bottleneckId) {
           badge = '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-sans text-[11px] font-semibold">主要瓶頸站</span>';
         } else if (id === fastestId) {
           badge = '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-sans text-[11px] font-semibold">節拍最快站</span>';
@@ -2093,13 +2136,13 @@
 
       document.getElementById('kpiTableBody').innerHTML = rows.map(r => `
         <tr class="hover:bg-slate-800/40">
-          <td class="py-3 px-3 font-bold text-white">${r.id}</td>
-          <td class="py-3 px-3 text-center text-slate-300">${r.stats.count}</td>
-          <td class="py-3 px-3 text-right font-bold text-cyan-300">${r.stats.mean.toFixed(2)}s</td>
-          <td class="py-3 px-3 text-right text-slate-200">${r.stats.median.toFixed(2)}s</td>
-          <td class="py-3 px-3 text-right text-slate-300">${r.stats.min.toFixed(2)}s ~ ${r.stats.max.toFixed(2)}s</td>
-          <td class="py-3 px-3 text-right font-semibold ${r.stats.cv > 35 ? 'text-amber-300' : 'text-slate-200'}">${r.stats.sd.toFixed(2)}s / ${r.stats.cv.toFixed(1)}%</td>
-          <td class="py-3 px-3">${r.badge}</td>
+          <td class="py-2.5 px-3 font-bold text-white">${r.id}</td>
+          <td class="py-2.5 px-3 text-center text-slate-300">${r.stats.count}</td>
+          <td class="py-2.5 px-3 text-right font-bold text-cyan-300">${r.stats.mean.toFixed(2)}s</td>
+          <td class="py-2.5 px-3 text-right text-slate-200">${r.stats.median.toFixed(2)}s</td>
+          <td class="py-2.5 px-3 text-right text-slate-300">${r.stats.min.toFixed(2)}s ~ ${r.stats.max.toFixed(2)}s</td>
+          <td class="py-2.5 px-3 text-right font-semibold ${r.stats.cv > 35 ? 'text-amber-300' : 'text-slate-200'}">${r.stats.sd.toFixed(2)}s / ${r.stats.cv.toFixed(1)}%</td>
+          <td class="py-2.5 px-3">${r.badge}</td>
         </tr>
       `).join('');
 
@@ -2109,12 +2152,12 @@
       kpiChartInstance = new Chart(ctx, {
         type: 'bar',
         data: {
-          labels: ['ST01', 'ST02', 'ST03'],
+          labels: activeStations,
           datasets: [
-            { label: '最短 CT (s)', data: [stationStatsCache.ST01.min, stationStatsCache.ST02.min, stationStatsCache.ST03.min], backgroundColor: 'rgba(16, 185, 129, 0.75)', borderRadius: 5 },
-            { label: '中位數 Median (s)', data: [stationStatsCache.ST01.median, stationStatsCache.ST02.median, stationStatsCache.ST03.median], backgroundColor: 'rgba(99, 102, 241, 0.8)', borderRadius: 5 },
-            { label: '平均 Mean CT (s)', data: [stationStatsCache.ST01.mean, stationStatsCache.ST02.mean, stationStatsCache.ST03.mean], backgroundColor: 'rgba(6, 182, 212, 0.88)', borderRadius: 5 },
-            { label: '最長 CT (s)', data: [stationStatsCache.ST01.max, stationStatsCache.ST02.max, stationStatsCache.ST03.max], backgroundColor: 'rgba(244, 63, 94, 0.75)', borderRadius: 5 }
+            { label: '最短 CT (s)', data: activeStations.map(st => stationStatsCache[st]?.min || 0), backgroundColor: 'rgba(16, 185, 129, 0.75)', borderRadius: 5 },
+            { label: '中位數 Median (s)', data: activeStations.map(st => stationStatsCache[st]?.median || 0), backgroundColor: 'rgba(99, 102, 241, 0.8)', borderRadius: 5 },
+            { label: '平均 Mean CT (s)', data: activeStations.map(st => stationStatsCache[st]?.mean || 0), backgroundColor: 'rgba(6, 182, 212, 0.88)', borderRadius: 5 },
+            { label: '最長 CT (s)', data: activeStations.map(st => stationStatsCache[st]?.max || 0), backgroundColor: 'rgba(244, 63, 94, 0.75)', borderRadius: 5 }
           ]
         },
         options: {
@@ -2141,47 +2184,47 @@
       productIds.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
       document.getElementById('productCountBadge').textContent = `${productIds.length} 件追蹤`;
+      const firstSt = activeStations[0];
+      const finalSt = activeStations[activeStations.length - 1];
 
       const tbody = document.getElementById('productFlowTableBody');
       tbody.innerHTML = productIds.map(pid => {
         const pEvents = events.filter(e => e.product_id === pid);
-        const st1 = pEvents.find(e => e.station_id === 'ST01');
-        const st2 = pEvents.find(e => e.station_id === 'ST02');
-        const st3 = pEvents.find(e => e.station_id === 'ST03');
+        const byStation = {};
+        pEvents.forEach(e => { byStation[String(e.station_id || '').toUpperCase()] = e; });
 
         const pathTaken = [...pEvents]
           .sort((a, b) => new Date(a.start_time) - new Date(b.start_time))
           .map(e => e.station_id)
           .join('→');
 
-        let waitB1Str = '-';
-        let waitB2Str = '-';
-        let waitB1Class = 'text-slate-400';
-        let waitB2Class = 'text-slate-400';
-        let w1 = null;
+        let totalWait = 0;
+        let hasNegWait = false;
+        const segmentWaits = [];
 
-        if (st1 && st2) {
-          w1 = (new Date(st2.start_time).getTime() - new Date(st1.finish_time).getTime()) / 1000;
-          waitB1Str = `${w1.toFixed(2)}s`;
-          waitB1Class = w1 < 0 ? 'text-rose-400 font-bold' : (w1 > 15 ? 'text-amber-300 font-bold' : 'text-cyan-300');
+        for (let i = 0; i < activeStations.length - 1; i++) {
+          const curSt = activeStations[i];
+          const nxtSt = activeStations[i + 1];
+          if (byStation[curSt] && byStation[nxtSt]) {
+            const w = (new Date(byStation[nxtSt].start_time).getTime() - new Date(byStation[curSt].finish_time).getTime()) / 1000;
+            totalWait += w;
+            if (w < 0) hasNegWait = true;
+            segmentWaits.push(`B${i + 1}:${w.toFixed(1)}s`);
+          }
         }
-        if (st2 && st3) {
-          const w2 = (new Date(st3.start_time).getTime() - new Date(st2.finish_time).getTime()) / 1000;
-          waitB2Str = `${w2.toFixed(2)}s`;
-          waitB2Class = w2 > 20 ? 'text-amber-300 font-bold' : 'text-cyan-300';
-        }
+
+        const totalWaitStr = segmentWaits.length > 0 ? `${totalWait.toFixed(2)}s` : '-';
+        const waitClass = hasNegWait ? 'text-rose-400 font-bold' : (totalWait > 20 ? 'text-amber-300 font-bold' : 'text-cyan-300');
 
         let noteHtml = '<span class="text-emerald-300 font-sans">正常完成全站</span>';
         let rowBg = 'hover:bg-slate-800/40';
-        if (w1 !== null && w1 < 0) {
+        if (hasNegWait) {
           noteHtml = '<span class="text-rose-300 font-sans font-semibold">⚠ 逆序刷碼致負等待</span>';
           rowBg = 'bg-rose-950/15 hover:bg-rose-950/25';
-        } else if (!st1 && st2 && st3) {
-          noteHtml = '<span class="text-indigo-300 font-sans">期初在製品 (ST02→ST03)</span>';
-        } else if (!st1 && !st2 && st3) {
-          noteHtml = '<span class="text-indigo-300 font-sans">期初在製品 (僅走 ST03)</span>';
-        } else if (!st3) {
-          noteHtml = '<span class="text-amber-300 font-sans font-semibold">⚠ 未閉環滯留半成品</span>';
+        } else if (!byStation[firstSt] && byStation[finalSt]) {
+          noteHtml = '<span class="text-indigo-300 font-sans">期初中段投料在製品</span>';
+        } else if (!byStation[finalSt]) {
+          noteHtml = `<span class="text-amber-300 font-sans font-semibold">⚠ 未達終點 ${finalSt} 滯留件</span>`;
           rowBg = 'bg-amber-950/15 hover:bg-amber-950/25';
         }
 
@@ -2189,8 +2232,8 @@
           <tr class="${rowBg}">
             <td class="py-2 px-2.5 font-bold text-white">${pid}</td>
             <td class="py-2 px-2.5 text-slate-300">${pathTaken}</td>
-            <td class="py-2 px-2.5 text-right ${waitB1Class}">${waitB1Str}</td>
-            <td class="py-2 px-2.5 text-right ${waitB2Class}">${waitB2Str}</td>
+            <td class="py-2 px-2.5 text-right ${waitClass}">${totalWaitStr}</td>
+            <td class="py-2 px-2.5 text-slate-400 text-[11px]">${segmentWaits.join(' / ') || '-'}</td>
             <td class="py-2 px-2.5">${noteHtml}</td>
           </tr>
         `;
@@ -2202,13 +2245,12 @@
       const g22t3 = G22_BENCHMARKS['G22-T3'];
       const g22t4 = G22_BENCHMARKS['G22-T4'];
 
-      document.getElementById('benchmarkHeaderBadge').textContent = `${activeGroup.group_id} vs. G22 基準`;
+      document.getElementById('benchmarkHeaderBadge').textContent = `${activeGroup.group_id} (${activeStations.length}站) vs. G22 基準`;
 
-      const b1 = stationStatsCache.ST01.mean;
-      const b2 = stationStatsCache.ST02.mean;
-      const b3 = stationStatsCache.ST03.mean;
-      const maxB = Math.max(b1, b2, b3);
-      const groupBalance = maxB > 0 ? (((b1 + b2 + b3) / (3 * maxB)) * 100).toFixed(1) : '0.0';
+      const means = activeStations.map(st => stationStatsCache[st]?.mean || 0);
+      const sumMeans = means.reduce((a, b) => a + b, 0);
+      const maxMean = Math.max(...means, 0);
+      const groupBalance = maxMean > 0 ? ((sumMeans / (activeStations.length * maxMean)) * 100).toFixed(1) : '0.0';
 
       document.getElementById('benchmarkTableHead').innerHTML = `
         <tr class="bg-slate-900 text-slate-400 border-b border-slate-800">
@@ -2224,9 +2266,9 @@
         { label: '終點產出組數 Output (組)', fn: b => `${b.outputUnits} 組`, g3: `${g22t3.outputCount} 組`, g4: `${g22t4.outputCount} 組` },
         { label: '系統週期時間 CT (Makespan/產出)', fn: b => `<span class="text-emerald-300 font-bold">${b.systemCt.toFixed(2)}s/組</span>`, g3: `${g22t3.systemCt.toFixed(2)}s/組`, g4: `${g22t4.systemCt.toFixed(2)}s/組` },
         { label: '平均產出率 λ = 1/CT (組/秒)', fn: b => `${b.lambda.toFixed(4)}`, g3: `${g22t3.lambda.toFixed(4)}`, g4: `${g22t4.lambda.toFixed(4)}` },
-        { label: '站間平均 WIP (L = B1+B2)', fn: b => `<span class="text-cyan-300 font-bold">${b.avgTotalWip.toFixed(3)} 組</span>`, g3: `${g22t3.avgTotalWip.toFixed(3)} 組`, g4: `${g22t4.avgTotalWip.toFixed(3)} 組` },
+        { label: '站間緩衝平均 WIP (L_buf)', fn: b => `<span class="text-cyan-300 font-bold">${b.avgTotalWip.toFixed(3)} 組</span>`, g3: `${g22t3.avgTotalWip.toFixed(3)} 組`, g4: `${g22t4.avgTotalWip.toFixed(3)} 組` },
         { label: "Little's Law 推算停留 W = L/λ", fn: b => `${b.littlesW.toFixed(2)}s`, g3: `${(g22t3.avgTotalWip / g22t3.lambda).toFixed(2)}s`, g4: `${(g22t4.avgTotalWip / g22t4.lambda).toFixed(2)}s` },
-        { label: '產線平衡率 Line Balance (%)', fn: () => `${groupBalance}%`, g3: `${g22t3.lineBalance.toFixed(1)}%`, g4: `${g22t4.lineBalance.toFixed(1)}%` }
+        { label: `產線平衡率 (${activeStations.length}站平均)`, fn: () => `${groupBalance}%`, g3: `${g22t3.lineBalance.toFixed(1)}%`, g4: `${g22t4.lineBalance.toFixed(1)}%` }
       ];
 
       document.getElementById('benchmarkTableBody').innerHTML = metricDefs.map(m => `
@@ -2246,10 +2288,10 @@
         if (bestBatch) {
           document.getElementById('littlesLawConclusionBox').innerHTML = `
             <span class="font-bold text-cyan-300">Little's Law 診斷結論：</span>
-            ${activeGroup.group_id} 最佳場次 <span class="font-mono text-white font-bold">${bestBatch.flowKey}</span> 系統週期時間僅 <span class="font-mono text-emerald-300 font-bold">${bestBatch.systemCt.toFixed(2)}s/組</span>（產出率 <span class="font-mono">λ = ${bestBatch.lambda.toFixed(4)} 組/s</span>），站間時間加權平均 WIP 為 <span class="font-mono text-cyan-300 font-bold">${bestBatch.avgTotalWip.toFixed(3)} 組</span>，推算緩衝區平均停留時間 <span class="font-mono text-amber-300">W = L/λ = ${bestBatch.littlesW.toFixed(2)}s</span>。
+            ${activeGroup.group_id}（${activeStations.length}站配置）最佳場次 <span class="font-mono text-white font-bold">${bestBatch.flowKey}</span> 系統週期時間為 <span class="font-mono text-emerald-300 font-bold">${bestBatch.systemCt.toFixed(2)}s/組</span>（產出率 <span class="font-mono">λ = ${bestBatch.lambda.toFixed(4)} 組/s</span>），站間緩衝時間加權平均 WIP 為 <span class="font-mono text-cyan-300 font-bold">${bestBatch.avgTotalWip.toFixed(3)} 組</span>，推算緩衝區平均停留時間 <span class="font-mono text-amber-300">W = L/λ = ${bestBatch.littlesW.toFixed(2)}s</span>。
           `;
         } else {
-          document.getElementById('littlesLawConclusionBox').innerHTML = `<span class="text-slate-400">目前篩選場次尚無終點產出組數紀錄。</span>`;
+          document.getElementById('littlesLawConclusionBox').innerHTML = `<span class="text-slate-400">目前篩選場次尚無終點站 (${activeStations[activeStations.length - 1]}) 產出組數紀錄。</span>`;
         }
       } else {
         document.getElementById('littlesLawConclusionBox').innerHTML = `<span class="text-slate-400">目前篩選條件無對應生產批次。</span>`;
@@ -2257,38 +2299,40 @@
     }
 
     function updateSimulator() {
-      const base1 = stationStatsCache.ST01.mean || 10;
-      const base2 = stationStatsCache.ST02.mean || 10;
-      const base3 = stationStatsCache.ST03.mean || 10;
+      const baseMeans = activeStations.map(st => stationStatsCache[st]?.mean || 10);
+      const newValues = activeStations.map(st => {
+        const el = document.getElementById(`simSlider_${st}`);
+        return el ? Number(el.value) : (stationStatsCache[st]?.mean || 10);
+      });
 
-      const new1 = Number(document.getElementById('simSt01Slider').value);
-      const new2 = Number(document.getElementById('simSt02Slider').value);
-      const new3 = Number(document.getElementById('simSt03Slider').value);
+      activeStations.forEach((st, idx) => {
+        const base = baseMeans[idx];
+        const cur = newValues[idx];
+        const ctEl = document.getElementById(`simNewCt_${st}`);
+        const pctEl = document.getElementById(`simPct_${st}`);
+        if (ctEl) ctEl.textContent = `${cur.toFixed(2)}s`;
+        if (pctEl) pctEl.textContent = `${base > 0 ? Math.round(((cur - base) / base) * 100) : 0}`;
+      });
 
-      document.getElementById('simSt01NewCt').textContent = `${new1.toFixed(2)}s`;
-      document.getElementById('simSt01Pct').textContent = `${base1 > 0 ? Math.round(((new1 - base1) / base1) * 100) : 0}%`;
-      document.getElementById('simSt02NewCt').textContent = `${new2.toFixed(2)}s`;
-      document.getElementById('simSt02Pct').textContent = `${base2 > 0 ? Math.round(((new2 - base2) / base2) * 100) : 0}%`;
-      document.getElementById('simSt03NewCt').textContent = `${new3.toFixed(2)}s`;
-      document.getElementById('simSt03Pct').textContent = `${base3 > 0 ? Math.round(((new3 - base3) / base3) * 100) : 0}%`;
+      const n = activeStations.length;
+      const baseMax = Math.max(...baseMeans, 0.01);
+      const baseSum = baseMeans.reduce((a, b) => a + b, 0);
+      const baseBalance = (baseSum / (n * baseMax)) * 100;
+      const baseUph = 3600 / baseMax;
 
-      const baseMax = Math.max(base1, base2, base3);
-      const baseBalance = baseMax > 0 ? ((base1 + base2 + base3) / (3 * baseMax)) * 100 : 0;
-      const baseUph = baseMax > 0 ? 3600 / baseMax : 0;
+      let bnIdx = 0;
+      newValues.forEach((v, i) => { if (v > newValues[bnIdx]) bnIdx = i; });
+      const bnCt = Math.max(newValues[bnIdx], 0.01);
+      const bnName = activeStations[bnIdx];
 
-      const stations = [
-        { name: 'ST01', ct: new1 },
-        { name: 'ST02', ct: new2 },
-        { name: 'ST03', ct: new3 }
-      ];
-      const bottleneck = stations.reduce((maxSt, cur) => (cur.ct > maxSt.ct ? cur : maxSt), stations[0]);
-      const simBalance = bottleneck.ct > 0 ? ((new1 + new2 + new3) / (3 * bottleneck.ct)) * 100 : 0;
-      const simUph = bottleneck.ct > 0 ? 3600 / bottleneck.ct : 0;
+      const simSum = newValues.reduce((a, b) => a + b, 0);
+      const simBalance = (simSum / (n * bnCt)) * 100;
+      const simUph = 3600 / bnCt;
       const uphGainPct = baseUph > 0 ? ((simUph - baseUph) / baseUph) * 100 : 0;
-      const batchSavedSec = Math.max(0, (baseMax - bottleneck.ct) * 10);
+      const batchSavedSec = Math.max(0, (baseMax - bnCt) * 10);
 
-      document.getElementById('simBottleneckCt').textContent = `${bottleneck.ct.toFixed(2)}s`;
-      document.getElementById('simNewBottleneckTag').textContent = `(${bottleneck.name})`;
+      document.getElementById('simBottleneckCt').textContent = `${bnCt.toFixed(2)}s`;
+      document.getElementById('simNewBottleneckTag').textContent = `(${bnName})`;
       document.getElementById('simBalanceEff').textContent = `${simBalance.toFixed(1)}%`;
       document.getElementById('simBalanceDelta').textContent = `(基準 ${baseBalance.toFixed(1)}%)`;
       document.getElementById('simThroughput').textContent = `${simUph.toFixed(1)} UPH`;
@@ -2297,9 +2341,9 @@
     }
 
     function resetSimulator() {
-      ['ST01', 'ST02', 'ST03'].forEach(st => {
-        const key = st[0] + st.slice(1).toLowerCase();
-        document.getElementById(`sim${key}Slider`).value = (stationStatsCache[st].mean || 10).toFixed(2);
+      activeStations.forEach(st => {
+        const el = document.getElementById(`simSlider_${st}`);
+        if (el) el.value = (stationStatsCache[st]?.mean || 10).toFixed(2);
       });
       updateSimulator();
       showToast(`已重設為 ${activeGroup.group_id} 產線基準工時參數`, 'info');
@@ -2308,6 +2352,8 @@
     function renderDiagnosticsModule(anomalies, bottleneckId, fastestId) {
       const container = document.getElementById('diagnosticsCardsContainer');
       const cards = [];
+      const routeStr = activeStations.join(' → ');
+      const finalSt = activeStations[activeStations.length - 1];
 
       if (anomalies.reverseProducts.length > 0) {
         cards.push(`
@@ -2320,8 +2366,8 @@
               <span class="text-xs font-mono text-rose-400">${anomalies.reverseProducts.join(', ')}</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>證據數據：</strong>產品 <span class="font-mono text-rose-300">${anomalies.reverseProducts.join('、')}</span> 在下游工站提前刷碼開工後才於上游補刷，違反 <span class="font-mono">ST01→ST02→ST03</span> 工藝路線。<br>
-              <strong class="text-cyan-300">改善對策：</strong>在 MES 刷碼端啟用「上游工站完工齊套檢核鎖定」，未取得上游完工狀態前禁止下游開工掃描。
+              <strong>證據數據：</strong>產品 <span class="font-mono text-rose-300">${anomalies.reverseProducts.join('、')}</span> 在下游工站提前刷碼開工後才於上游補刷，違反 <span class="font-mono">${routeStr}</span> 工藝路線。<br>
+              <strong class="text-cyan-300">改善對策：</strong>在掃碼端啟用「上游工站完工齊套檢核鎖定」，未取得上游完工狀態前禁止下游開工掃描。
             </p>
           </div>
         `);
@@ -2331,12 +2377,12 @@
             <div class="flex items-start justify-between gap-2 mb-2">
               <div class="flex items-center gap-2">
                 <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-emerald-500/25 text-emerald-300 border border-emerald-500/40">良好｜HEALTHY</span>
-                <h3 class="text-sm font-bold text-white">工藝路線零逆序＆單件流節拍高度同步（One-Piece Flow）</h3>
+                <h3 class="text-sm font-bold text-white">工藝路線零逆序＆單件流節拍同步（${activeStations.length}站配置）</h3>
               </div>
               <span class="text-xs font-mono text-emerald-400">逆序事件 = 0 筆</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>證據數據：</strong><span class="font-mono text-white">${activeGroup.group_id}</span> 所有追蹤件均嚴格遵循 <span class="font-mono text-cyan-300">ST01 → ST02 → ST03</span> 順序流轉；<span class="font-mono">${bottleneckId}</span>（${stationStatsCache[bottleneckId].mean.toFixed(2)}s）與 <span class="font-mono">${fastestId}</span>（${stationStatsCache[fastestId].mean.toFixed(2)}s）節拍高度平衡。<br>
+              <strong>證據數據：</strong><span class="font-mono text-white">${activeGroup.group_id}</span> 所有追蹤件均嚴格遵循 <span class="font-mono text-cyan-300">${routeStr}</span> 順序流轉；目前瓶頸站為 <span class="font-mono">${bottleneckId}</span>（${(stationStatsCache[bottleneckId]?.mean || 0).toFixed(2)}s）。<br>
               <strong class="text-cyan-300">持續精進：</strong>維持標準作業節拍，進一步消除站間微小等待延遲。
             </p>
           </div>
@@ -2354,7 +2400,7 @@
               <span class="text-xs font-mono text-amber-400">未閉環 ${anomalies.unclosedProducts.length} 件</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>證據數據：</strong>偵測到 <span class="font-mono text-amber-300">${anomalies.unclosedProducts.join(', ')}</span> 尚未完成終點站 <span class="font-mono">ST03</span> 批次即已結案，導致站間緩衝區殘留未消化半成品。<br>
+              <strong>證據數據：</strong>偵測到 <span class="font-mono text-amber-300">${anomalies.unclosedProducts.join(', ')}</span> 尚未完成終點站 <span class="font-mono">${finalSt}</span> 批次即已結案，導致站間緩衝區殘留未消化半成品。<br>
               <strong class="text-cyan-300">改善對策：</strong>設定生產批次結案防呆規則（Batch Close Gate），系統偵測站間 Buffer WIP &gt; 0 時發出清線提醒。
             </p>
           </div>
@@ -2370,15 +2416,15 @@
               <span class="text-xs font-mono text-emerald-400">結案殘留 WIP = 0</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>證據數據：</strong>所有投料產品均已完成 <span class="font-mono text-emerald-300">ST01 → ST02 → ST03</span> 全站作業並順利出站，各批次結案時緩衝區水位均完整歸零。<br>
+              <strong>證據數據：</strong>所有投料產品均已完成 <span class="font-mono text-emerald-300">${routeStr}</span> 全站作業並順利出站，各批次結案時緩衝區水位均完整歸零。<br>
               <strong class="text-cyan-300">持續精進：</strong>可將此清線檢核機制納為標準換線（SMED）檢查點。
             </p>
           </div>
         `);
       }
 
-      const bnStats = stationStatsCache[bottleneckId];
-      const maxCv = Math.max(stationStatsCache.ST01.cv, stationStatsCache.ST02.cv, stationStatsCache.ST03.cv);
+      const bnStats = stationStatsCache[bottleneckId] || { mean: 0 };
+      const maxCv = Math.max(...activeStations.map(st => stationStatsCache[st]?.cv || 0), 0);
       const isHighCv = maxCv > 35;
       cards.push(`
         <div class="glass-card rounded-2xl p-5 border-l-4 ${isHighCv ? 'border-l-orange-500' : 'border-l-indigo-500'}">
@@ -2406,7 +2452,7 @@
             <span class="text-xs font-mono text-cyan-400">WIP=9999 (${anomalies.wip9999Count}筆)</span>
           </div>
           <p class="text-xs text-slate-300 leading-relaxed">
-            <strong>證據數據：</strong><span class="font-mono">ta1_events</span> 首站 <span class="font-mono">wip_before_start</span> 填入 <span class="font-mono text-rose-300">9999</span> 佔位碼共 <span class="font-mono text-white">${anomalies.wip9999Count}</span> 筆${anomalies.duplicateTimelineCount > 0 ? `；另偵測到 <span class="font-mono">ta5_wip_timeline</span> 存在 <span class="font-mono text-amber-300">${anomalies.duplicateTimelineCount}</span> 筆重複觸發紀錄（同一事件寫入兩次），建議於資料庫層增加唯一鍵約束` : ''}。<br>
+            <strong>證據數據：</strong><span class="font-mono">ta1_events</span> 首站 <span class="font-mono">wip_before_start</span> 填入 <span class="font-mono text-rose-300">9999</span> 佔位碼共 <span class="font-mono text-white">${anomalies.wip9999Count}</span> 筆${anomalies.duplicateTimelineCount > 0 ? `；另偵測到 <span class="font-mono">ta5_wip_timeline</span> 存在 <span class="font-mono text-amber-300">${anomalies.duplicateTimelineCount}</span> 筆重複觸發紀錄，建議於資料庫層增加唯一鍵約束` : ''}。<br>
             <strong class="text-cyan-300">改善對策：</strong>將起點站初始 WIP 規範為 <span class="font-mono">NULL</span> 避免統計污染，並確保資料庫寫入 Trigger 具冪等性（Idempotency）。
           </p>
         </div>
@@ -2424,7 +2470,7 @@
 
       const filtered = events.filter(ev => {
         const matchBatch = batchFilter === 'ALL' || getProductBatchPrefix(ev.product_id) === batchFilter;
-        const matchStation = stationFilter === 'ALL' || ev.station_id === stationFilter;
+        const matchStation = stationFilter === 'ALL' || String(ev.station_id || '').toUpperCase() === stationFilter;
         return matchBatch && matchStation;
       });
 
@@ -2433,18 +2479,16 @@
 
       const tbody = document.getElementById('eventsTableBody');
       tbody.innerHTML = filtered.map((ev, idx) => {
+        const stUpper = String(ev.station_id || '').toUpperCase();
+        const stIdx = activeStations.indexOf(stUpper);
+        const pal = STATION_PALETTE[(stIdx >= 0 ? stIdx : 0) % STATION_PALETTE.length];
+
         const isReverse = reverseEventIdsGlobal.has(ev.id);
         const isWip9999 = ev.wip_before_start === 9999;
         const isUnclosed = unclosedProductIdsGlobal.has(ev.product_id);
         const prefix = getProductBatchPrefix(ev.product_id);
         const batchLabel = `${selectedCloudGroupId}-${prefix.replace('TEST', 'T')}`;
         const durPct = Math.min(100, Math.round((Number(ev.duration_sec) / maxDur) * 100));
-
-        const stationBadge = {
-          ST01: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
-          ST02: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-          ST03: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-        }[ev.station_id] || 'bg-slate-700 text-slate-200';
 
         const barColor = Number(ev.duration_sec) >= 20 ? 'bg-rose-500' : (Number(ev.duration_sec) >= 13 ? 'bg-amber-400' : 'bg-cyan-400');
 
@@ -2462,7 +2506,7 @@
             <td class="py-2.5 px-3 text-slate-500">${idx + 1}</td>
             <td class="py-2.5 px-3 text-cyan-300 font-semibold">${batchLabel}</td>
             <td class="py-2.5 px-3 font-bold text-white">${ev.product_id}</td>
-            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded border text-[11px] font-bold ${stationBadge}">${ev.station_id}</span></td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded border text-[11px] font-bold ${pal.badge}">${stUpper}</span></td>
             <td class="py-2.5 px-3 text-slate-300">${formatClock(ev.start_time, ev.start_clock)}</td>
             <td class="py-2.5 px-3 text-slate-300">${formatClock(ev.finish_time, ev.finish_clock)}</td>
             <td class="py-2.5 px-3">
@@ -2485,7 +2529,7 @@
     }
 
     // =========================================================================
-    // 10. MODAL & LOCAL JSON FALLBACK HANDLERS
+    // 11. MODAL & LOCAL JSON FALLBACK HANDLERS
     // =========================================================================
     function openJsonModal() {
       document.getElementById('cfgSupabaseUrl').value = window.APP_CONFIG.SUPABASE_URL;
@@ -2527,6 +2571,7 @@
             groups: {
               [gid]: {
                 group_id: gid,
+                base_group_id: gid,
                 timezone: parsed.metadata?.timezone || 'Asia/Taipei (UTC+8)',
                 exported_at: parsed.metadata?.exported_at || new Date().toISOString(),
                 ...parsed
@@ -2551,7 +2596,7 @@
     }
 
     // =========================================================================
-    // 11. SILENT AUTO-SYNC POLLING CONTROLLER (3s INTERVAL)
+    // 12. SILENT AUTO-SYNC POLLING CONTROLLER (3s INTERVAL)
     // =========================================================================
     let autoSyncTimer = null;
     let isAutoSyncing = false;
