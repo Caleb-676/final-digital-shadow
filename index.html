@@ -154,7 +154,7 @@
               <h1 id="dashboardTitle" class="text-lg sm:text-xl font-bold tracking-tight text-white">雲端產線 Digital Shadow 與基準績效診斷看板</h1>
               <span id="cloudStatusBadge" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 flex items-center gap-1.5">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                Supabase 雲端已連線
+                Supabase 自動同步中 (3s)
               </span>
               <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.0 Live</span>
             </div>
@@ -162,14 +162,23 @@
           </div>
         </div>
 
-        <!-- Cloud Group Selector & Action Buttons -->
+        <!-- Cloud Group & Round Selectors & Action Buttons -->
         <div class="flex flex-wrap items-center gap-2">
-          <!-- Cloud Group Selector -->
-          <div class="flex items-center gap-1.5 bg-slate-900 border border-cyan-500/40 rounded-xl px-2.5 py-1">
-            <span class="text-xs text-slate-400">雲端組別:</span>
-            <select id="cloudGroupSelector" onchange="onSelectCloudGroup()" class="bg-transparent font-mono text-xs font-bold text-cyan-300 focus:outline-none cursor-pointer pr-1">
-              <option value="G01" class="bg-slate-900">載入中...</option>
-            </select>
+          <!-- Separated Group & Test Round Selectors -->
+          <div class="flex items-center gap-2 bg-slate-900 border border-cyan-500/40 rounded-xl px-2.5 py-1">
+            <div class="flex items-center gap-1">
+              <span class="text-xs text-slate-400">組別:</span>
+              <select id="cloudGroupSelector" onchange="onSelectCloudGroup()" class="bg-transparent font-mono text-xs font-bold text-cyan-300 focus:outline-none cursor-pointer pr-1">
+                <option value="G01" class="bg-slate-900">載入中...</option>
+              </select>
+            </div>
+            <span class="text-slate-700">|</span>
+            <div class="flex items-center gap-1">
+              <span class="text-xs text-slate-400">測試場次:</span>
+              <select id="cloudRoundSelector" onchange="onSelectCloudRound()" class="bg-transparent font-mono text-xs font-bold text-amber-300 focus:outline-none cursor-pointer pr-1">
+                <option value="ALL" class="bg-slate-900">全部場次</option>
+              </select>
+            </div>
           </div>
 
           <div class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700/80 text-xs flex items-center gap-1.5">
@@ -182,14 +191,14 @@
             <span id="metaStatus" class="font-mono font-semibold text-emerald-300">CLOSED</span>
           </div>
 
-          <!-- Refresh Cloud Button -->
-          <button onclick="syncFromSupabase()" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="從 Supabase 重新抓取最新資料">
+          <!-- Manual Force Sync Button -->
+          <button onclick="syncFromSupabase()" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="立即手動強制從 Supabase 抓取最新資料">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-            雲端同步
+            立即同步
           </button>
 
           <!-- Download JSON Snapshot Button -->
-          <button onclick="downloadCurrentJson()" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="下載目前組別 v3.0 JSON 檔案">
+          <button onclick="downloadCurrentJson()" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="下載目前篩選條件之 v3.0 JSON 檔案">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
             匯出 JSON
           </button>
@@ -381,16 +390,80 @@
       </div>
     </section>
 
-    <!-- 模組二：站間 WIP 階梯時序圖與時間加權平均分析 -->
+    <!-- 模組二：站間 WIP 與各工作站即時 WIP 階梯時序圖 -->
     <section class="space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
           <span class="w-2.5 h-6 rounded-full bg-amber-400"></span>
-          <h2 class="text-lg font-bold text-white">模組二、 站間 WIP 階梯時序圖與時間加權平均分析（TA5 Buffer Timeline & Time-Weighted WIP）</h2>
+          <h2 class="text-lg font-bold text-white">模組二、 站間緩衝區與各工作站 WIP 時序分析（Buffer & Station WIP Timeline）</h2>
         </div>
         <div id="batchSwitcherContainer" class="inline-flex flex-wrap rounded-xl bg-slate-950 p-1 border border-slate-800 self-start"></div>
       </div>
 
+      <!-- 2.1 全工作站當下 WIP 加總階梯時序圖 + 各工作站獨立 WIP 時序圖 (ST01 / ST02 / ST03) -->
+      <div class="glass-card rounded-2xl p-5 sm:p-6 border border-purple-500/30 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[10px] font-bold">ACTIVE STATION WIP</span>
+              <h3 id="stationWipChartTitle" class="text-sm font-bold text-white">全工作站當下加工 WIP 加總時序圖（ST01 + ST02 + ST03）</h3>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">
+              依據 <span class="font-mono text-cyan-300">ta1_events</span> 進站開工（<span class="text-emerald-300">+1</span>）與出站完工（<span class="text-rose-300">-1</span>）時間戳精準重建，呈現任一秒全產線正在加工的總在製品數與各站獨立負荷波形。
+            </p>
+          </div>
+          <div id="stationWipSummaryBadges" class="flex flex-wrap gap-2 font-mono text-[11px]"></div>
+        </div>
+
+        <!-- 全工作站加總主圖 -->
+        <div>
+          <div class="text-xs font-semibold text-purple-300 mb-2">① 所有工作站當下 WIP 加總（Total Active Station WIP = ST01 + ST02 + ST03）</div>
+          <div class="overflow-x-auto pb-2">
+            <div id="stationTotalWipInnerBox" class="relative h-64 sm:h-72 w-full">
+              <canvas id="stationTotalWipChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- 各工作站獨立 X軸=時間, Y軸=WIP 數量 圖表 (ST01 / ST02 / ST03) -->
+        <div class="pt-3 border-t border-slate-800/80">
+          <div class="text-xs font-semibold text-slate-300 mb-3">② 各工作站獨立 WIP 時序圖（X 軸：累計秒數 Time / Y 軸：該站當下 WIP 數量）</div>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <!-- ST01 -->
+            <div class="p-3.5 rounded-xl bg-slate-900/85 border border-rose-500/35">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-rose-300 font-mono">ST01 工作站 WIP</span>
+                <span id="st01UtilBadge" class="text-[10px] font-mono text-slate-400">平均 WIP: -</span>
+              </div>
+              <div class="relative h-48 w-full">
+                <canvas id="st01WipChart"></canvas>
+              </div>
+            </div>
+            <!-- ST02 -->
+            <div class="p-3.5 rounded-xl bg-slate-900/85 border border-amber-500/35">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-amber-300 font-mono">ST02 工作站 WIP</span>
+                <span id="st02UtilBadge" class="text-[10px] font-mono text-slate-400">平均 WIP: -</span>
+              </div>
+              <div class="relative h-48 w-full">
+                <canvas id="st02WipChart"></canvas>
+              </div>
+            </div>
+            <!-- ST03 -->
+            <div class="p-3.5 rounded-xl bg-slate-900/85 border border-emerald-500/35">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-emerald-300 font-mono">ST03 工作站 WIP</span>
+                <span id="st03UtilBadge" class="text-[10px] font-mono text-slate-400">平均 WIP: -</span>
+              </div>
+              <div class="relative h-48 w-full">
+                <canvas id="st03WipChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2.2 原有 TA5 站間緩衝區在製品階梯時序圖 -->
       <div id="timeWeightedWipCards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
 
       <div class="glass-card rounded-2xl p-5 sm:p-6">
@@ -407,8 +480,10 @@
           </button>
         </div>
 
-        <div class="relative h-72 sm:h-80 w-full">
-          <canvas id="wipTimelineChart"></canvas>
+        <div class="overflow-x-auto pb-2">
+          <div id="wipChartInnerBox" class="relative h-72 sm:h-80 w-full">
+            <canvas id="wipTimelineChart"></canvas>
+          </div>
         </div>
 
         <div id="wipCalcTableWrapper" class="hidden mt-5 pt-4 border-t border-slate-800">
@@ -672,13 +747,13 @@
   </main>
 
   <footer class="border-t border-slate-800/80 mt-10 py-5 text-center text-xs text-slate-500">
-    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ Supabase REST API 即時連線版
+    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ Supabase REST API 自動同步版
   </footer>
 
-  <!-- Embedded Supabase Connector (from data.js) & Dashboard Engine -->
+  <!-- Embedded Supabase Connector & Dashboard Engine -->
   <script>
     // =========================================================================
-    // 1. SUPABASE CLOUD REST API CONNECTOR (Adapted from data.js)
+    // 1. SUPABASE CLOUD REST API CONNECTOR
     // =========================================================================
     window.APP_CONFIG = {
       SUPABASE_URL: "https://dnbngzuwaltmkalfyydk.supabase.co",
@@ -859,10 +934,15 @@
 
     let cloudSnapshot = null;
     let selectedCloudGroupId = 'G01';
+    let selectedCloudRound = 'ALL';
     let currentDb = { groups: {} };
     let activeGroup = null;
     let currentWipBatchMode = '';
     let wipChartInstance = null;
+    let stationTotalWipChartInstance = null;
+    let st01WipChartInstance = null;
+    let st02WipChartInstance = null;
+    let st03WipChartInstance = null;
     let kpiChartInstance = null;
     let computedBatchAnalytics = {};
     let reverseEventIdsGlobal = new Set();
@@ -874,7 +954,7 @@
     };
 
     // =========================================================================
-    // 3. CLOUD SYNC & EXPORT / IMPORT CONTROLLERS
+    // 3. CLOUD SYNC, GROUP/ROUND SELECTORS & EXPORT CONTROLLERS
     // =========================================================================
     function setCloudLoading(isLoading, stepText = '') {
       const overlay = document.getElementById('cloudLoadingOverlay');
@@ -899,32 +979,71 @@
       }
     }
 
+    function formatRoundLabel(r) {
+      if (r === 'ALL') return '全部場次 (ALL)';
+      if (r === 'FORMAL') return '正式產線 (FORMAL)';
+      const m = r.match(/^TEST(\d+)$/);
+      return m ? `第 ${m[1]} 次測試 (T${m[1]})` : r;
+    }
+
+    function refreshGroupDropdown() {
+      if (!cloudSnapshot) return;
+      const groupSet = new Set(cloudSnapshot.pairs.map(p => p.group));
+      (cloudSnapshot.data.ta1_events || []).forEach(r => {
+        if (r.group_id) groupSet.add(r.group_id.trim().toUpperCase());
+      });
+      const availableGroups = [...groupSet].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+      const selector = document.getElementById('cloudGroupSelector');
+      if (availableGroups.length > 0) {
+        if (!availableGroups.includes(selectedCloudGroupId)) {
+          selectedCloudGroupId = availableGroups.includes('G01') ? 'G01' : availableGroups[0];
+        }
+        selector.innerHTML = availableGroups.map(g =>
+          `<option value="${g}" class="bg-slate-900" ${g === selectedCloudGroupId ? 'selected' : ''}>${g} 組</option>`
+        ).join('');
+      } else {
+        selector.innerHTML = `<option value="ALL" class="bg-slate-900">ALL (無分組)</option>`;
+        selectedCloudGroupId = 'ALL';
+      }
+    }
+
+    function refreshRoundDropdown(preserveCurrent = true) {
+      if (!cloudSnapshot) return;
+      const roundSet = new Set();
+      cloudSnapshot.pairs.forEach(p => {
+        if (selectedCloudGroupId === 'ALL' || p.group === selectedCloudGroupId) {
+          roundSet.add(p.round);
+        }
+      });
+
+      const availableRounds = [...roundSet].filter(Boolean).sort((a, b) =>
+        a.localeCompare(b, undefined, { numeric: true })
+      );
+
+      if (!preserveCurrent || (selectedCloudRound !== 'ALL' && !availableRounds.includes(selectedCloudRound))) {
+        selectedCloudRound = 'ALL';
+      }
+
+      const roundSelector = document.getElementById('cloudRoundSelector');
+      if (roundSelector) {
+        roundSelector.innerHTML =
+          `<option value="ALL" class="bg-slate-900" ${selectedCloudRound === 'ALL' ? 'selected' : ''}>全部場次 (ALL)</option>` +
+          availableRounds.map(r =>
+            `<option value="${r}" class="bg-slate-900" ${r === selectedCloudRound ? 'selected' : ''}>${formatRoundLabel(r)}</option>`
+          ).join('');
+      }
+    }
+
     async function syncFromSupabase() {
       setCloudLoading(true, '正在從 Supabase 讀取 5 張即時資料表...');
       try {
         cloudSnapshot = await window.ModelABData.load();
-
-        // Populate available group IDs in dropdown
-        const groupSet = new Set(cloudSnapshot.pairs.map(p => p.group));
-        (cloudSnapshot.data.ta1_events || []).forEach(r => { if (r.group_id) groupSet.add(r.group_id.trim().toUpperCase()); });
-        const availableGroups = [...groupSet].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-
-        const selector = document.getElementById('cloudGroupSelector');
-        if (availableGroups.length > 0) {
-          if (!availableGroups.includes(selectedCloudGroupId)) {
-            selectedCloudGroupId = availableGroups.includes('G01') ? 'G01' : availableGroups[0];
-          }
-          selector.innerHTML = availableGroups.map(g =>
-            `<option value="${g}" class="bg-slate-900" ${g === selectedCloudGroupId ? 'selected' : ''}>${g} 組</option>`
-          ).join('');
-        } else {
-          selector.innerHTML = `<option value="ALL" class="bg-slate-900">ALL (無分組)</option>`;
-          selectedCloudGroupId = 'ALL';
-        }
-
+        refreshGroupDropdown();
+        refreshRoundDropdown(true);
         applyCloudGroupSelection();
-        updateCloudBadge(true, 'Supabase 雲端已連線');
-        showToast(`雲端同步完成！已載入 ${selectedCloudGroupId} 組最新資料（共 ${availableGroups.length} 組可用）`, 'success');
+        updateCloudBadge(true, 'Supabase 自動同步中 (3s)');
+        showToast(`雲端同步完成！已載入 ${selectedCloudGroupId}（${formatRoundLabel(selectedCloudRound)}）`, 'success');
       } catch (err) {
         console.error(err);
         updateCloudBadge(false, '雲端連線失敗（可匯入本機 JSON）');
@@ -937,38 +1056,48 @@
     function onSelectCloudGroup() {
       selectedCloudGroupId = document.getElementById('cloudGroupSelector').value;
       if (cloudSnapshot) {
+        refreshRoundDropdown(false);
         applyCloudGroupSelection();
-        showToast(`已切換至雲端組別：${selectedCloudGroupId}`, 'info');
+        showToast(`已切換至：${selectedCloudGroupId} 組`, 'info');
+      }
+    }
+
+    function onSelectCloudRound() {
+      selectedCloudRound = document.getElementById('cloudRoundSelector').value;
+      if (cloudSnapshot) {
+        applyCloudGroupSelection();
+        showToast(`已篩選場次：${selectedCloudGroupId} - ${formatRoundLabel(selectedCloudRound)}`, 'info');
       }
     }
 
     function applyCloudGroupSelection() {
       if (!cloudSnapshot) return;
-      const exported = window.ModelABData.exportJSON(cloudSnapshot, selectedCloudGroupId, 'ALL');
+      const exported = window.ModelABData.exportJSON(cloudSnapshot, selectedCloudGroupId, selectedCloudRound);
       const gid = exported.metadata?.group_id || selectedCloudGroupId;
+      const displayTitlePrefix = selectedCloudRound === 'ALL' ? gid : `${gid}-${selectedCloudRound.replace('TEST', 'T')}`;
+
       currentDb = {
         relay_schema_version: '3.0',
         groups: {
           [gid]: {
-            group_id: gid,
+            group_id: displayTitlePrefix,
             timezone: exported.metadata?.timezone || 'Asia/Taipei',
             exported_at: exported.metadata?.exported_at || new Date().toISOString(),
             ...exported
           }
         }
       };
-      currentWipBatchMode = '';
       renderDashboard();
     }
 
     function downloadCurrentJson() {
       if (cloudSnapshot) {
-        const exported = window.ModelABData.exportJSON(cloudSnapshot, selectedCloudGroupId, 'ALL');
-        const fname = window.ModelABData.filename(selectedCloudGroupId, 'ALL');
+        const exported = window.ModelABData.exportJSON(cloudSnapshot, selectedCloudGroupId, selectedCloudRound);
+        const fname = window.ModelABData.filename(selectedCloudGroupId, selectedCloudRound);
         window.ModelABData.download(exported, fname);
         showToast(`已匯出雲端快照：${fname}`, 'success');
       } else if (activeGroup) {
-        const fname = `${activeGroup.group_id}_ALL.json`;
+        const fname = `${activeGroup.group_id}_${selectedCloudRound}.json`;
         window.ModelABData.download(activeGroup, fname);
         showToast(`已匯出本機快照：${fname}`, 'success');
       }
@@ -1069,8 +1198,86 @@
     }
 
     // =========================================================================
-    // 5. TIME-WEIGHTED WIP & IE LEAN ANALYTICS ENGINE
+    // 5. TIME-WEIGHTED WIP & ACTIVE STATION WIP ANALYTICS ENGINE
     // =========================================================================
+    function buildActiveStationWipSeries(runEvents, baseStartMs, baseEndMs) {
+      const transitions = [];
+      runEvents.forEach(ev => {
+        const st = ev.station_id;
+        if (!['ST01', 'ST02', 'ST03'].includes(st)) return;
+        const sMs = new Date(ev.start_time).getTime();
+        const fMs = ev.finish_time ? new Date(ev.finish_time).getTime() : baseEndMs;
+        if (!isNaN(sMs)) {
+          transitions.push({ timeMs: Math.max(baseStartMs, sMs), station: st, delta: 1 });
+        }
+        if (!isNaN(fMs) && fMs >= sMs) {
+          transitions.push({ timeMs: Math.min(baseEndMs, fMs), station: st, delta: -1 });
+        }
+      });
+
+      // 同一時間點先處理離站 (-1) 再處理進站 (+1)，避免交接瞬間假性疊高
+      transitions.sort((a, b) => (a.timeMs - b.timeMs) || (a.delta - b.delta));
+
+      const counts = { ST01: 0, ST02: 0, ST03: 0 };
+      const points = [{
+        elapsedSec: 0,
+        ST01: 0,
+        ST02: 0,
+        ST03: 0,
+        total: 0
+      }];
+
+      let idx = 0;
+      while (idx < transitions.length) {
+        const tMs = transitions[idx].timeMs;
+        while (idx < transitions.length && transitions[idx].timeMs === tMs) {
+          const tr = transitions[idx];
+          counts[tr.station] = Math.max(0, counts[tr.station] + tr.delta);
+          idx++;
+        }
+        const elapsed = Number(((tMs - baseStartMs) / 1000).toFixed(3));
+        const total = counts.ST01 + counts.ST02 + counts.ST03;
+        if (elapsed === 0) {
+          points[0] = { elapsedSec: 0, ST01: counts.ST01, ST02: counts.ST02, ST03: counts.ST03, total };
+        } else {
+          points.push({ elapsedSec: elapsed, ST01: counts.ST01, ST02: counts.ST02, ST03: counts.ST03, total });
+        }
+      }
+
+      const endSec = Number(((baseEndMs - baseStartMs) / 1000).toFixed(3));
+      const lastPt = points[points.length - 1];
+      if (endSec > lastPt.elapsedSec) {
+        points.push({
+          elapsedSec: endSec,
+          ST01: lastPt.ST01,
+          ST02: lastPt.ST02,
+          ST03: lastPt.ST03,
+          total: lastPt.total
+        });
+      }
+
+      // 計算各工作站與加總之時間加權平均 WIP
+      let area1 = 0, area2 = 0, area3 = 0, areaTot = 0;
+      let maxTotal = 0;
+      for (let i = 0; i < points.length - 1; i++) {
+        const dt = Math.max(0, points[i + 1].elapsedSec - points[i].elapsedSec);
+        area1 += points[i].ST01 * dt;
+        area2 += points[i].ST02 * dt;
+        area3 += points[i].ST03 * dt;
+        areaTot += points[i].total * dt;
+        if (points[i].total > maxTotal) maxTotal = points[i].total;
+      }
+      const span = Math.max(endSec, 0.001);
+      return {
+        points,
+        avgSt01: Number((area1 / span).toFixed(3)),
+        avgSt02: Number((area2 / span).toFixed(3)),
+        avgSt03: Number((area3 / span).toFixed(3)),
+        avgTotal: Number((areaTot / span).toFixed(3)),
+        maxTotal
+      };
+    }
+
     function computeTimeWeightedWipAnalytics(group) {
       const runs = [...(group.ta4_production_run || [])].sort(
         (a, b) => new Date(a.started_at) - new Date(b.started_at)
@@ -1079,7 +1286,15 @@
       const events = group.ta1_events || [];
       const results = {};
 
-      runs.forEach(run => {
+      // 若 ta4_production_run 為空但 ta1_events 有資料，自動建立虛擬批次以確保工作站 WIP 圖表仍可繪製
+      const effectiveRuns = runs.length > 0 ? runs : (events.length > 0 ? [{
+        id: 'VIRTUAL-RUN',
+        flow_key: `${group.group_id || 'RUN'}-LIVE`,
+        started_at: events.reduce((m, e) => new Date(e.start_time) < new Date(m) ? e.start_time : m, events[0].start_time),
+        ended_at: events.reduce((m, e) => new Date(e.finish_time || e.start_time) > new Date(m) ? (e.finish_time || e.start_time) : m, events[0].finish_time || events[0].start_time)
+      }] : []);
+
+      effectiveRuns.forEach(run => {
         const fKey = run.flow_key;
         const runStartMs = new Date(run.started_at).getTime();
         const runEndMs = new Date(run.ended_at).getTime();
@@ -1189,12 +1404,14 @@
           areaB2: 0
         });
 
-        const runFinishUnits = events.filter(e => {
-          if (e.station_id !== 'ST03') return false;
-          if (e.run_id) return e.run_id === run.id;
-          const finMs = new Date(e.finish_time).getTime();
-          return finMs >= runStartMs && finMs <= runEndMs;
-        }).length;
+        const matchedTa1Events = events.filter(e => {
+          if (run.id !== 'VIRTUAL-RUN' && e.run_id) return e.run_id === run.id;
+          const sMs = new Date(e.start_time).getTime();
+          return sMs >= runStartMs - 1000 && sMs <= runEndMs + 1000;
+        });
+
+        const runFinishUnits = matchedTa1Events.filter(e => e.station_id === 'ST03').length;
+        const stationActiveWip = buildActiveStationWipSeries(matchedTa1Events, runStartMs, runEndMs);
 
         const avgWipB1 = makespanSec > 0 ? areaB1 / makespanSec : 0;
         const avgWipB2 = makespanSec > 0 ? areaB2 / makespanSec : 0;
@@ -1222,7 +1439,8 @@
           systemCt: Number(systemCt.toFixed(2)),
           lambda: Number(lambda.toFixed(4)),
           littlesW: Number(littlesW.toFixed(2)),
-          steps
+          steps,
+          stationActiveWip
         };
       });
 
@@ -1420,11 +1638,12 @@
       renderBatchSwitcher(batchKeys);
 
       const batchSelect = document.getElementById('eventBatchFilter');
+      const prevBatchFilter = batchSelect.value;
       const prefixes = [...new Set(events.map(e => getProductBatchPrefix(e.product_id)))].sort();
       batchSelect.innerHTML = `<option value="ALL">場次篩選：全部場次 (${events.length})</option>` +
         prefixes.map(p => {
           const cnt = events.filter(e => getProductBatchPrefix(e.product_id) === p).length;
-          return `<option value="${p}">${activeGroup.group_id}-${p.replace('TEST', 'T')} (${p}, ${cnt} 筆)</option>`;
+          return `<option value="${p}" ${prevBatchFilter === p ? 'selected' : ''}>${activeGroup.group_id} (${p}, ${cnt} 筆)</option>`;
         }).join('');
 
       const anomalies = analyzeAnomalies(activeGroup);
@@ -1438,11 +1657,11 @@
     }
 
     // =========================================================================
-    // 8. MODULE 2 RENDERING
+    // 8. MODULE 2 RENDERING (ACTIVE STATION WIP CHARTS + BUFFER WIP CHART)
     // =========================================================================
     function renderBatchSwitcher(batchKeys) {
       const container = document.getElementById('batchSwitcherContainer');
-      const items = [...batchKeys, 'ALL'];
+      const items = batchKeys.length > 1 ? [...batchKeys, 'ALL'] : batchKeys;
       container.innerHTML = items.map(k => {
         const label = k === 'ALL' ? '全部場次對比' : `${k} 批次`;
         const activeClass = k === currentWipBatchMode
@@ -1468,9 +1687,17 @@
 
     function renderWipModule() {
       const keys = Object.keys(computedBatchAnalytics);
-      if (keys.length === 0) return;
-
       const cardsContainer = document.getElementById('timeWeightedWipCards');
+      if (keys.length === 0) {
+        cardsContainer.innerHTML = '';
+        if (wipChartInstance) wipChartInstance.destroy();
+        if (stationTotalWipChartInstance) stationTotalWipChartInstance.destroy();
+        if (st01WipChartInstance) st01WipChartInstance.destroy();
+        if (st02WipChartInstance) st02WipChartInstance.destroy();
+        if (st03WipChartInstance) st03WipChartInstance.destroy();
+        document.getElementById('wipCalcTableBody').innerHTML = '';
+        return;
+      }
 
       if (currentWipBatchMode === 'ALL') {
         document.getElementById('wipChartTitle').textContent = `全部場次對比（${keys.join(' vs. ')} 站間合計 WIP 階梯對照）`;
@@ -1543,8 +1770,159 @@
         `;
       }
 
+      renderActiveStationWipCharts();
       renderWipStepChart();
       renderWipCalcDetailTable();
+    }
+
+    function renderActiveStationWipCharts() {
+      const keys = Object.keys(computedBatchAnalytics);
+      if (keys.length === 0) return;
+
+      const targetKey = currentWipBatchMode === 'ALL' ? keys[0] : (computedBatchAnalytics[currentWipBatchMode] ? currentWipBatchMode : keys[0]);
+      const batch = computedBatchAnalytics[targetKey];
+      const sw = batch.stationActiveWip;
+
+      document.getElementById('stationWipChartTitle').textContent = `${batch.flowKey} 全工作站當下加工 WIP 加總時序圖（ST01 + ST02 + ST03）`;
+      document.getElementById('stationWipSummaryBadges').innerHTML = `
+        <span class="px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-300 border border-purple-500/35">全站加總平均 WIP: ${sw.avgTotal} 組</span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">同時加工峰值: ${sw.maxTotal} 組</span>
+      `;
+
+      document.getElementById('st01UtilBadge').textContent = `平均 WIP: ${sw.avgSt01} 組 (稼動 ${(sw.avgSt01 * 100).toFixed(1)}%)`;
+      document.getElementById('st02UtilBadge').textContent = `平均 WIP: ${sw.avgSt02} 組 (稼動 ${(sw.avgSt02 * 100).toFixed(1)}%)`;
+      document.getElementById('st03UtilBadge').textContent = `平均 WIP: ${sw.avgSt03} 組 (稼動 ${(sw.avgSt03 * 100).toFixed(1)}%)`;
+
+      // 調整全工作站加總主圖寬度（若時長超過 500s 自動加寬可橫向捲動）
+      const totalInnerBox = document.getElementById('stationTotalWipInnerBox');
+      if (batch.makespanSec > 500) {
+        const targetWidth = Math.max(1100, Math.ceil(batch.makespanSec / 20) * 34);
+        totalInnerBox.style.width = `${targetWidth}px`;
+      } else {
+        totalInnerBox.style.width = '100%';
+      }
+
+      // 1. 全工作站加總階梯圖
+      const totalCtx = document.getElementById('stationTotalWipChart').getContext('2d');
+      if (stationTotalWipChartInstance) stationTotalWipChartInstance.destroy();
+
+      stationTotalWipChartInstance = new Chart(totalCtx, {
+        type: 'line',
+        data: {
+          datasets: [{
+            label: '全工作站加總 WIP (ST01 + ST02 + ST03)',
+            data: sw.points.map(p => ({ x: p.elapsedSec, y: p.total, meta: p })),
+            borderColor: '#a855f7',
+            backgroundColor: 'rgba(168, 85, 247, 0.18)',
+            borderWidth: 2.5,
+            stepped: 'after',
+            fill: true,
+            pointRadius: 2.5,
+            pointBackgroundColor: '#a855f7'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          interaction: { mode: 'nearest', axis: 'x', intersect: false },
+          plugins: {
+            legend: { labels: { color: '#e2e8f0', font: { family: 'Inter, Noto Sans TC', size: 11 } } },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.96)',
+              borderColor: '#475569',
+              borderWidth: 1,
+              callbacks: {
+                title: (items) => `時間：${Number(items[0].parsed.x).toFixed(3)} 秒`,
+                afterBody: (items) => {
+                  const m = items[0].raw?.meta;
+                  return m ? [`ST01: ${m.ST01} 組 | ST02: ${m.ST02} 組 | ST03: ${m.ST03} 組`] : '';
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: 'linear',
+              min: 0,
+              title: { display: true, text: '累計秒數 Time (sec, 每格 20s)', color: '#94a3b8', font: { size: 11 } },
+              ticks: {
+                stepSize: 20,
+                autoSkip: false,
+                maxRotation: 45,
+                color: '#94a3b8',
+                font: { family: 'JetBrains Mono', size: 10 },
+                callback: (val) => `${val}s`
+              },
+              grid: { color: 'rgba(51, 65, 85, 0.35)' }
+            },
+            y: {
+              min: 0,
+              suggestedMax: 3,
+              title: { display: true, text: '加總 WIP 數量 (組)', color: '#94a3b8', font: { size: 11 } },
+              ticks: { stepSize: 1, color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 } },
+              grid: { color: 'rgba(51, 65, 85, 0.35)' }
+            }
+          }
+        }
+      });
+
+      // 2. 各工作站獨立圖表繪製函式 (X軸=時間, Y軸=WIP數量)
+      const renderSingleStationChart = (canvasId, oldInstance, stationKey, label, strokeColor, fillColor) => {
+        const ctx = document.getElementById(canvasId).getContext('2d');
+        if (oldInstance) oldInstance.destroy();
+        return new Chart(ctx, {
+          type: 'line',
+          data: {
+            datasets: [{
+              label,
+              data: sw.points.map(p => ({ x: p.elapsedSec, y: p[stationKey] })),
+              borderColor: strokeColor,
+              backgroundColor: fillColor,
+              borderWidth: 2,
+              stepped: 'after',
+              fill: true,
+              pointRadius: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            interaction: { mode: 'nearest', axis: 'x', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: 'rgba(15, 23, 42, 0.96)',
+                callbacks: {
+                  title: (items) => `時間：${Number(items[0].parsed.x).toFixed(2)}s`,
+                  label: (item) => `${stationKey} WIP：${item.parsed.y} 組`
+                }
+              }
+            },
+            scales: {
+              x: {
+                type: 'linear',
+                min: 0,
+                title: { display: true, text: '時間 (s)', color: '#64748b', font: { size: 10 } },
+                ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 8 },
+                grid: { color: 'rgba(51, 65, 85, 0.25)' }
+              },
+              y: {
+                min: 0,
+                suggestedMax: 2,
+                title: { display: true, text: 'WIP 數量', color: '#64748b', font: { size: 10 } },
+                ticks: { stepSize: 1, color: '#94a3b8', font: { family: 'JetBrains Mono', size: 10 } },
+                grid: { color: 'rgba(51, 65, 85, 0.25)' }
+              }
+            }
+          }
+        });
+      };
+
+      st01WipChartInstance = renderSingleStationChart('st01WipChart', st01WipChartInstance, 'ST01', 'ST01 WIP', '#f43f5e', 'rgba(244, 63, 94, 0.18)');
+      st02WipChartInstance = renderSingleStationChart('st02WipChart', st02WipChartInstance, 'ST02', 'ST02 WIP', '#f59e0b', 'rgba(245, 158, 11, 0.18)');
+      st03WipChartInstance = renderSingleStationChart('st03WipChart', st03WipChartInstance, 'ST03', 'ST03 WIP', '#10b981', 'rgba(16, 185, 129, 0.18)');
     }
 
     function renderWipStepChart() {
@@ -1553,6 +1931,7 @@
 
       const keys = Object.keys(computedBatchAnalytics);
       let datasets = [];
+      let maxMakespan = 0;
 
       if (currentWipBatchMode === 'ALL') {
         const palette = [
@@ -1562,6 +1941,7 @@
         ];
         datasets = keys.map((k, idx) => {
           const b = computedBatchAnalytics[k];
+          maxMakespan = Math.max(maxMakespan, b.makespanSec);
           const c = palette[idx % palette.length];
           return {
             label: `${b.flowKey} 合計站間 WIP (B1+B2)`,
@@ -1576,6 +1956,7 @@
         });
       } else {
         const b = computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[keys[0]];
+        maxMakespan = b.makespanSec;
         datasets = [
           {
             label: 'ST01_ST02 緩衝區 (Buffer 1, 組)',
@@ -1602,12 +1983,21 @@
         ];
       }
 
+      const innerBox = document.getElementById('wipChartInnerBox');
+      if (maxMakespan > 500) {
+        const targetWidth = Math.max(1100, Math.ceil(maxMakespan / 20) * 34);
+        innerBox.style.width = `${targetWidth}px`;
+      } else {
+        innerBox.style.width = '100%';
+      }
+
       wipChartInstance = new Chart(ctx, {
         type: 'line',
         data: { datasets },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          animation: false,
           interaction: { mode: 'nearest', axis: 'x', intersect: false },
           plugins: {
             legend: { labels: { color: '#cbd5e1', font: { family: 'Inter, Noto Sans TC', size: 12 } } },
@@ -1637,8 +2027,15 @@
             x: {
               type: 'linear',
               min: 0,
-              title: { display: true, text: '場次累計秒數 Elapsed Time (sec)', color: '#94a3b8', font: { size: 11 } },
-              ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 } },
+              title: { display: true, text: '場次累計秒數 Elapsed Time (sec, 每格 20s)', color: '#94a3b8', font: { size: 11 } },
+              ticks: {
+                stepSize: 20,
+                autoSkip: false,
+                maxRotation: 45,
+                color: '#94a3b8',
+                font: { family: 'JetBrains Mono', size: 10 },
+                callback: (val) => `${val}s`
+              },
               grid: { color: 'rgba(51, 65, 85, 0.35)' }
             },
             y: {
@@ -1723,6 +2120,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          animation: false,
           plugins: { legend: { labels: { color: '#cbd5e1', font: { family: 'Inter, Noto Sans TC', size: 11 } } } },
           scales: {
             x: { ticks: { color: '#cbd5e1', font: { size: 11 } }, grid: { display: false } },
@@ -1850,7 +2248,11 @@
             <span class="font-bold text-cyan-300">Little's Law 診斷結論：</span>
             ${activeGroup.group_id} 最佳場次 <span class="font-mono text-white font-bold">${bestBatch.flowKey}</span> 系統週期時間僅 <span class="font-mono text-emerald-300 font-bold">${bestBatch.systemCt.toFixed(2)}s/組</span>（產出率 <span class="font-mono">λ = ${bestBatch.lambda.toFixed(4)} 組/s</span>），站間時間加權平均 WIP 為 <span class="font-mono text-cyan-300 font-bold">${bestBatch.avgTotalWip.toFixed(3)} 組</span>，推算緩衝區平均停留時間 <span class="font-mono text-amber-300">W = L/λ = ${bestBatch.littlesW.toFixed(2)}s</span>。
           `;
+        } else {
+          document.getElementById('littlesLawConclusionBox').innerHTML = `<span class="text-slate-400">目前篩選場次尚無終點產出組數紀錄。</span>`;
         }
+      } else {
+        document.getElementById('littlesLawConclusionBox').innerHTML = `<span class="text-slate-400">目前篩選條件無對應生產批次。</span>`;
       }
     }
 
@@ -2035,7 +2437,7 @@
         const isWip9999 = ev.wip_before_start === 9999;
         const isUnclosed = unclosedProductIdsGlobal.has(ev.product_id);
         const prefix = getProductBatchPrefix(ev.product_id);
-        const batchLabel = `${activeGroup.group_id}-${prefix.replace('TEST', 'T')}`;
+        const batchLabel = `${selectedCloudGroupId}-${prefix.replace('TEST', 'T')}`;
         const durPct = Math.min(100, Math.round((Number(ev.duration_sec) / maxDur) * 100));
 
         const stationBadge = {
@@ -2148,34 +2550,41 @@
       }
     }
 
-    // Auto-connect to Supabase on page load
-    window.addEventListener('DOMContentLoaded', () => {
-      syncFromSupabase();
+    // =========================================================================
+    // 11. SILENT AUTO-SYNC POLLING CONTROLLER (3s INTERVAL)
+    // =========================================================================
+    let autoSyncTimer = null;
+    let isAutoSyncing = false;
+    const AUTO_SYNC_INTERVAL_MS = 3000;
+
+    async function silentSyncFromSupabase() {
+      const modalOpen = !document.getElementById('jsonModal').classList.contains('hidden');
+      if (document.hidden || isAutoSyncing || modalOpen || !cloudSnapshot) return;
+
+      isAutoSyncing = true;
+      try {
+        cloudSnapshot = await window.ModelABData.load();
+        refreshGroupDropdown();
+        refreshRoundDropdown(true);
+        applyCloudGroupSelection();
+        updateCloudBadge(true, 'Supabase 自動同步中 (3s)');
+      } catch (err) {
+        console.warn('背景自動同步暫時失敗:', err);
+        updateCloudBadge(false, '自動同步重試中...');
+      } finally {
+        isAutoSyncing = false;
+      }
+    }
+
+    function startAutoSync() {
+      if (autoSyncTimer) clearInterval(autoSyncTimer);
+      autoSyncTimer = setInterval(silentSyncFromSupabase, AUTO_SYNC_INTERVAL_MS);
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      await syncFromSupabase();
+      startAutoSync();
     });
-    // 監聽 Supabase 資料庫變動，有新掃碼事件立刻觸發更新
-const realtimeChannel = supabase
-  .channel('digital-shadow-live')
-  .on(
-    'postgres_changes',
-    {
-      event: '*',       // 監聽 INSERT, UPDATE, DELETE
-      schema: 'public',
-      table: 'event'    // 監聽核心事件表（若有新掃碼寫入 event 表就會觸發）
-    },
-    (payload) => {
-      console.log('偵測到新產線事件，即時更新看板:', payload);
-      // 呼叫你原本的資料重新讀取與渲染函式（例如 fetchAllTables() 或點擊同步鈕）
-      const syncBtn = Array.from(document.querySelectorAll('button')).find(
-        btn => btn.textContent.includes('雲端同步')
-      );
-      if (syncBtn) syncBtn.click();
-    }
-  )
-  .subscribe((status) => {
-    if (status === 'SUBSCRIBED') {
-      console.log('✅ Supabase Realtime 即時自動同步已連線');
-    }
-  });
   </script>
 </body>
 </html>
