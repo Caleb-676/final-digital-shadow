@@ -2152,6 +2152,30 @@
     window.addEventListener('DOMContentLoaded', () => {
       syncFromSupabase();
     });
+    // 監聽 Supabase 資料庫變動，有新掃碼事件立刻觸發更新
+const realtimeChannel = supabase
+  .channel('digital-shadow-live')
+  .on(
+    'postgres_changes',
+    {
+      event: '*',       // 監聽 INSERT, UPDATE, DELETE
+      schema: 'public',
+      table: 'event'    // 監聽核心事件表（若有新掃碼寫入 event 表就會觸發）
+    },
+    (payload) => {
+      console.log('偵測到新產線事件，即時更新看板:', payload);
+      // 呼叫你原本的資料重新讀取與渲染函式（例如 fetchAllTables() 或點擊同步鈕）
+      const syncBtn = Array.from(document.querySelectorAll('button')).find(
+        btn => btn.textContent.includes('雲端同步')
+      );
+      if (syncBtn) syncBtn.click();
+    }
+  )
+  .subscribe((status) => {
+    if (status === 'SUBSCRIBED') {
+      console.log('✅ Supabase Realtime 即時自動同步已連線');
+    }
+  });
   </script>
 </body>
 </html>
