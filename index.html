@@ -2155,3 +2155,52 @@
   </script>
 </body>
 </html>
+// ==========================================
+// 自動雲端同步控制器 (Auto-Sync Polling)
+// ==========================================
+let autoSyncTimer = null;
+let isSyncing = false;
+const SYNC_INTERVAL_MS = 3000; // 每 3000 毫秒 (3 秒) 自動同步一次，可依需求調整
+
+async function startAutoCloudSync() {
+  // 清除舊的計時器避免重複啟動
+  if (autoSyncTimer) clearInterval(autoSyncTimer);
+
+  // 尋找畫面上文字為「雲端同步」的按鈕
+  const syncBtn = Array.from(document.querySelectorAll('button')).find(
+    btn => btn.textContent.includes('雲端同步')
+  );
+
+  // 1. 變更按鈕外觀提示目前為自動同步模式（保留手動點擊立即刷新功能）
+  if (syncBtn) {
+    syncBtn.innerHTML = '🔄 自動同步中 (3s)';
+    syncBtn.title = '點擊可立即手動強制同步';
+  }
+
+  // 2. 啟動定時背景更新
+  autoSyncTimer = setInterval(async () => {
+    // 若視窗在背景分頁、或上一次請求尚未完成、或開啟了「設定/匯入」彈窗，則暫停本次輪詢
+    const modalOpen = document.querySelector('.modal.show, [role="dialog"]:not(.hidden)');
+    if (document.hidden || isSyncing || modalOpen) return;
+
+    try {
+      isSyncing = true;
+      // 若你原本程式碼中有定義同步函式（例如 syncFromSupabase() 或 loadCloudData()），可直接呼叫：
+      // await syncFromSupabase();
+      
+      // 若不確定函式名稱，直接模擬觸發「雲端同步」按鈕點擊事件最通用：
+      if (syncBtn) {
+        syncBtn.click();
+      }
+    } catch (err) {
+      console.error('自動雲端同步發生錯誤:', err);
+    } finally {
+      isSyncing = false;
+    }
+  }, SYNC_INTERVAL_MS);
+}
+
+// 網頁載入完成後自動啟動
+window.addEventListener('DOMContentLoaded', () => {
+  startAutoCloudSync();
+});
