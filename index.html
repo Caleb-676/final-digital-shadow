@@ -2204,3 +2204,9 @@ async function startAutoCloudSync() {
 window.addEventListener('DOMContentLoaded', () => {
   startAutoCloudSync();
 });
+const tickStep = 20; // 原本可能是自動計算或 50 / 100，改為固定 20 秒
+const maxAxisTime = Math.ceil(makespan / tickStep) * tickStep; // 1013.576 -> 1020
+
+for (let t = 0; t <= maxAxisTime; t += tickStep) {
+  const xPos = marginLeft + (t / maxAxisTime) * plotWidth;
+  // 繪製垂直網格線與 X 軸刻度文字 `${t}s`
