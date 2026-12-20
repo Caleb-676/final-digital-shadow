@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>產線雲端 Digital Shadow 與基準績效診斷看板 v3.5</title>
+  <title>產線雲端 Digital Shadow 與基準績效診斷看板 v3.6</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js -->
@@ -156,7 +156,7 @@
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                 Supabase 自動同步中 (3s)
               </span>
-              <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.5 Event-Rebuild</span>
+              <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.6 Event-Rebuild</span>
             </div>
             <p id="dashboardSubtitle" class="text-xs text-slate-400 mt-0.5">即時串接 Supabase 五張資料表 ‧ 無限 Buffer 歷史 Event 重建 ‧ 時間加權 WIP 與跨組基準診斷</p>
           </div>
@@ -198,7 +198,7 @@
           </button>
 
           <!-- Download JSON Snapshot Button -->
-          <button onclick="downloadCurrentJson()" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="下載目前篩選條件之 v3.5 JSON 檔案">
+          <button onclick="downloadCurrentJson()" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="下載目前篩選條件之 v3.6 JSON 檔案">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
             匯出 JSON
           </button>
@@ -443,7 +443,7 @@
               <button onclick="resetSimulator()" class="text-xs text-slate-400 hover:text-cyan-300 underline cursor-pointer">重設為基準值</button>
             </div>
             <h3 class="text-base font-bold text-white">調整各工站目標平均工時</h3>
-            <p class="text-xs text-slate-400 mt-1">滑桿已鎖定防刷新：背景自動同步時不會重建或覆蓋你調整好的目標值（點擊「重設為基準值」或切換組別／場次才會重置）。</p>
+            <p class="text-xs text-slate-400 mt-1">滑桿範圍為 1.00s～60.00s，已鎖定防刷新：背景自動同步時不會重建或覆蓋你調整好的目標值（點擊「重設為基準值」或切換組別／場次才會重置）。</p>
 
             <div id="dynamicSimulatorSliders" class="mt-3 space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
           </div>
@@ -585,7 +585,7 @@
   </main>
 
   <footer class="border-t border-slate-800/80 mt-10 py-5 text-center text-xs text-slate-500">
-    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ v3.5 What-If 滑桿鎖定版
+    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ v3.6 What-If 滑桿範圍 1–60s 版
   </footer>
 
   <!-- Embedded Supabase Connector & Dynamic Multi-Station Dashboard Engine -->
@@ -710,7 +710,7 @@
         );
         const output = {
           metadata: {
-            relay_schema_version: "3.5",
+            relay_schema_version: "3.6",
             timezone: "Asia/Taipei",
             group_id: groups === null ? "ALL" : groups.size === 1 ? [...groups][0] : "MULTI",
             round,
@@ -1015,7 +1015,7 @@
       const displayTitlePrefix = selectedCloudRound === 'ALL' ? gid : `${gid}-${selectedCloudRound.replace('TEST', 'T')}`;
 
       currentDb = {
-        relay_schema_version: '3.5',
+        relay_schema_version: '3.6',
         groups: {
           [gid]: {
             group_id: displayTitlePrefix,
@@ -1530,7 +1530,7 @@
       activeStations = resolved.stations;
       activeBuffers = resolved.buffers;
 
-      const schemaVer = currentDb.relay_schema_version || activeGroup.relay_schema_version || '3.5';
+      const schemaVer = currentDb.relay_schema_version || activeGroup.relay_schema_version || '3.6';
       document.getElementById('dashboardTitle').textContent = `${activeGroup.group_id} 產線雲端 Digital Shadow 與基準績效診斷看板`;
       document.getElementById('dashboardSubtitle').textContent = `即時串接 Supabase 五張資料表 (${activeStations.join(' → ')}) ‧ 無限 Buffer 歷史 Event 重建 ‧ 時間加權 WIP 診斷`;
       document.getElementById('stationCountBadge').textContent = `工作站數量：${activeStations.length} 站 (${activeStations[0]}~${activeStations[activeStations.length - 1]})`;
@@ -1599,7 +1599,7 @@
       }
 
       renderDynamicTopology(events, bottleneckId, fastestId, rawModeStr, lockCodeStr);
-      renderDynamicSimulatorSliders(); // 只在工作站變動或尚未建立時才重繪 DOM
+      renderDynamicSimulatorSliders();
       renderBatchSwitcher(batchKeys);
 
       // Populate Module 5 Filters dynamically
@@ -1741,13 +1741,12 @@
       container.innerHTML = html;
     }
 
-    // 關鍵修正：只在工作站結構改變時才重建 DOM，背景自動同步絕不刷新滑桿
+    // 滑桿範圍統一設為 1.0～60.0 秒，且背景自動同步時絕不重建 DOM
     function renderDynamicSimulatorSliders(forceRebuild = false) {
       const container = document.getElementById('dynamicSimulatorSliders');
       const currentKey = `${selectedCloudGroupId}|${selectedCloudRound}|${activeStations.join(',')}`;
 
       if (!forceRebuild && (isDraggingSimSlider || (lastRenderedSimStationsKey === currentKey && container.children.length === activeStations.length))) {
-        // 僅靜默更新基準標籤文字，不重建 <input type="range">，完全保留拖動狀態
         activeStations.forEach(st => {
           const baseVal = stationStatsCache[st]?.mean || 10;
           const baseLabelEl = document.getElementById(`simBaseLabel_${st}`);
@@ -1760,9 +1759,12 @@
       container.innerHTML = activeStations.map((st, idx) => {
         const pal = STATION_PALETTE[idx % STATION_PALETTE.length];
         const baseVal = stationStatsCache[st]?.mean || 10;
-        const maxVal = Math.max(baseVal, 5);
+        const minVal = 1.0;
+        const maxVal = 60.0;
         const savedVal = simulatorValuesCache[st];
-        const currentVal = (savedVal !== undefined) ? Math.min(Math.max(savedVal, 3.0), maxVal) : baseVal;
+        const currentVal = (savedVal !== undefined)
+          ? Math.min(Math.max(savedVal, minVal), maxVal)
+          : Math.min(Math.max(baseVal, minVal), maxVal);
         const pct = baseVal > 0 ? Math.round(((currentVal - baseVal) / baseVal) * 100) : 0;
 
         return `
@@ -1771,7 +1773,7 @@
               <span class="font-semibold ${pal.text}">${st} 目標平均工時</span>
               <span class="font-mono font-bold text-white"><span id="simNewCt_${st}">${currentVal.toFixed(2)}s</span> <span class="text-slate-400 text-[11px]">(<span id="simPct_${st}">${pct}</span>%)</span></span>
             </div>
-            <input type="range" id="simSlider_${st}" min="3.0" max="${maxVal.toFixed(2)}" value="${currentVal.toFixed(2)}" step="0.05"
+            <input type="range" id="simSlider_${st}" min="1.0" max="60.0" value="${currentVal.toFixed(2)}" step="0.05"
               onpointerdown="isDraggingSimSlider = true"
               onpointerup="isDraggingSimSlider = false"
               ontouchstart="isDraggingSimSlider = true"
@@ -1780,7 +1782,7 @@
               onchange="isDraggingSimSlider = false; updateSimulator()"
               class="w-full ${pal.accent} cursor-pointer h-2 bg-slate-700 rounded-lg" />
             <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
-              <span>下限: 3.00s</span>
+              <span>範圍: 1.00s ~ 60.00s</span>
               <span id="simBaseLabel_${st}">基準: ${baseVal.toFixed(2)}s</span>
             </div>
           </div>
@@ -1788,7 +1790,6 @@
       }).join('');
     }
 
-    // 防止滑鼠移出滑桿放開時卡住 dragging 狀態
     window.addEventListener('pointerup', () => { isDraggingSimSlider = false; });
     window.addEventListener('touchend', () => { isDraggingSimSlider = false; });
 
@@ -2691,7 +2692,7 @@
         if (!parsed.groups && Array.isArray(parsed.ta1_events)) {
           const gid = parsed.metadata?.group_id || parsed.ta1_events[0]?.group_id || 'GROUP';
           currentDb = {
-            relay_schema_version: parsed.metadata?.relay_schema_version || '3.5',
+            relay_schema_version: parsed.metadata?.relay_schema_version || '3.6',
             groups: {
               [gid]: {
                 group_id: gid,
