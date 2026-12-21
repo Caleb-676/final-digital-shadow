@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>產線雲端 Digital Shadow 與基準績效診斷看板 v3.9</title>
+  <title>產線雲端 Digital Shadow 與基準績效診斷看板 v3.6</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js -->
@@ -44,6 +44,21 @@
       box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45);
       backdrop-filter: blur(10px);
     }
+    .flow-arrow {
+      position: relative;
+      height: 3px;
+      background: linear-gradient(90deg, #06b6d4, #3b82f6);
+      border-radius: 999px;
+    }
+    .flow-arrow::after {
+      content: '';
+      position: absolute;
+      right: -2px;
+      top: -4px;
+      border-top: 5.5px solid transparent;
+      border-bottom: 5.5px solid transparent;
+      border-left: 8px solid #3b82f6;
+    }
     @keyframes pulse-border {
       0%, 100% { border-color: rgba(244, 63, 94, 0.85); box-shadow: 0 0 15px rgba(244, 63, 94, 0.25); }
       50% { border-color: rgba(244, 63, 94, 0.35); box-shadow: 0 0 4px rgba(244, 63, 94, 0.05); }
@@ -76,7 +91,7 @@
     </div>
   </div>
 
-  <!-- JSON Upload / Paste Modal -->
+  <!-- JSON Upload / Paste Modal (Offline Backup & Custom Override) -->
   <div id="jsonModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
     <div class="glass-card w-full max-w-2xl rounded-2xl p-6 border border-slate-700">
       <div class="flex items-center justify-between border-b border-slate-700/80 pb-4 mb-4">
@@ -141,14 +156,15 @@
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                 Supabase 自動同步中 (3s)
               </span>
-              <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.9 Stage-Synced WIP</span>
+              <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.6 Event-Rebuild</span>
             </div>
-            <p id="dashboardSubtitle" class="text-xs text-slate-400 mt-0.5">即時串接 Supabase 五張資料表 ‧ 非線性階段拓撲 ‧ 時間加權 WIP 與跨組基準診斷</p>
+            <p id="dashboardSubtitle" class="text-xs text-slate-400 mt-0.5">即時串接 Supabase 五張資料表 ‧ 無限 Buffer 歷史 Event 重建 ‧ 時間加權 WIP 與跨組基準診斷</p>
           </div>
         </div>
 
         <!-- Cloud Group & Round Selectors & Action Buttons -->
         <div class="flex flex-wrap items-center gap-2">
+          <!-- Separated Group & Test Round Selectors -->
           <div class="flex items-center gap-2 bg-slate-900 border border-cyan-500/40 rounded-xl px-2.5 py-1">
             <div class="flex items-center gap-1">
               <span class="text-xs text-slate-400">組別:</span>
@@ -175,16 +191,19 @@
             <span id="metaStatus" class="font-mono font-semibold text-emerald-300">CLOSED</span>
           </div>
 
+          <!-- Manual Force Sync Button -->
           <button onclick="syncFromSupabase()" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="立即手動強制從 Supabase 抓取最新資料">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
             立即同步
           </button>
 
-          <button onclick="downloadCurrentJson()" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="下載目前篩選條件之 v3.9 JSON 檔案">
+          <!-- Download JSON Snapshot Button -->
+          <button onclick="downloadCurrentJson()" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="下載目前篩選條件之 v3.6 JSON 檔案">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
             匯出 JSON
           </button>
 
+          <!-- Settings / Local File Button -->
           <button onclick="openJsonModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="連線設定或本機匯入">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             設定/匯入
@@ -197,19 +216,16 @@
   <!-- Main Dashboard Content -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
 
-    <!-- 模組一：Digital Shadow 即時狀態與非線性產線拓撲看板 -->
+    <!-- 模組一：Digital Shadow 即時狀態與動態產線拓撲看板 -->
     <section class="space-y-4">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
           <span class="w-2.5 h-6 rounded-full bg-cyan-400"></span>
-          <h2 class="text-lg font-bold text-white">模組一、 Digital Shadow 即時狀態與非線性產線拓撲看板（Non-Linear Topology Graph）</h2>
+          <h2 class="text-lg font-bold text-white">模組一、 Digital Shadow 即時狀態與產線拓撲看板（Live Status & Dynamic Line Topology）</h2>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span id="stationCountBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">
             工作站數量：- 站
-          </span>
-          <span id="topologyTypeBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-purple-500/15 text-purple-300 border border-purple-500/35">
-            拓撲型態：解析中...
           </span>
           <span id="topologySourceBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/35">
             拓撲狀態載入中...
@@ -269,25 +285,9 @@
         </div>
       </div>
 
-      <!-- Non-Linear Directed Graph Topology Canvas -->
-      <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex flex-wrap items-center gap-4 text-slate-300">
-            <span class="inline-flex items-center gap-1.5"><span class="w-4 h-0.5 bg-cyan-400 rounded-full"></span> 主流程／順向流轉</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-4 h-0.5 bg-amber-400 border-b border-dashed border-amber-400"></span> 分流／跳站路徑</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-4 h-0.5 bg-purple-400 border-b border-dashed border-purple-400"></span> 回流／重工逆序</span>
-          </div>
-          <span id="topologyEdgeSummary" class="font-mono text-[11px] text-slate-400">共 - 條流轉路徑</span>
-        </div>
-
-        <div class="overflow-x-auto pb-2">
-          <div id="topologyGraphWrapper" class="relative min-w-max py-4 px-2">
-            <svg id="topologySvgLayer" class="absolute inset-0 pointer-events-none z-0 overflow-visible"></svg>
-            <div id="dynamicTopologyContainer" class="relative z-10 flex items-center gap-16"></div>
-          </div>
-        </div>
-
-        <div id="routingPathsBar" class="pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-2 text-[11px] font-mono"></div>
+      <!-- Dynamic Visual Pipeline Flow Diagram (Supports 3, 7, or N stations) -->
+      <div class="glass-card rounded-2xl p-5 sm:p-6 overflow-x-auto">
+        <div id="dynamicTopologyContainer" class="flex items-center gap-2.5 min-w-max pb-1"></div>
       </div>
     </section>
 
@@ -301,23 +301,24 @@
         <div id="batchSwitcherContainer" class="inline-flex flex-wrap rounded-xl bg-slate-950 p-1 border border-slate-800 self-start"></div>
       </div>
 
+      <!-- 2.1 站間緩衝區（無限 Buffer）KPI 摘要卡 -->
       <div id="timeWeightedWipCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
 
       <div class="glass-card rounded-2xl p-5 sm:p-6 border border-emerald-500/30">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
             <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold">INFINITE BUFFER (STAGE-AWARE REBUILD)</span>
-              <h3 id="wipChartTitle" class="text-sm font-bold text-white">WIP 階梯圖：全線合計（無限 Buffer / 依階段拓撲重建）</h3>
+              <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold">INFINITE BUFFER (REBUILT FROM EVENT)</span>
+              <h3 id="wipChartTitle" class="text-sm font-bold text-white">WIP 階梯圖：全線合計（無限 Buffer / 由歷史 Event 重建）</h3>
             </div>
             <p id="wipChartSubtitle" class="text-xs text-slate-400 mt-1">
-              由歷史加工紀錄 (<span class="font-mono text-cyan-300">ta1_events</span>) 依階段拓撲重建時間軸（第 1 階段平行站完工匯流 <span class="text-emerald-300">+1</span>、下游階段開工消耗 <span class="text-rose-300">-1</span>），紅點標記全線最高同時 WIP 峰值。
+              由歷史加工紀錄 (<span class="font-mono text-cyan-300">ta1_events</span>) 依無限 Buffer 規則重建時間軸（含期初備料 <span class="font-mono">INIT</span>、上游完工 <span class="text-emerald-300">+1</span>、下游開工 <span class="text-rose-300">-1</span>），紅點標記全線最高同時 WIP 峰值。
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2 self-start">
             <select id="bufferChartViewMode" onchange="renderWipStepChart()" class="bg-slate-900 border border-slate-700 text-cyan-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-cyan-500">
               <option value="TOTAL" selected>WIP 階梯圖：全線合計</option>
-              <option value="SPLIT">WIP 階梯圖：各階段 Buffer 分開顯示</option>
+              <option value="SPLIT">WIP 階梯圖：各站間 Buffer 分開顯示</option>
             </select>
             <button onclick="toggleWipCalcTable()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
@@ -358,7 +359,7 @@
         </div>
       </div>
 
-      <!-- 2.2 全工作站當下加工 WIP 加總階梯時序圖 + 動態各工作站獨立 WIP 時序圖 -->
+      <!-- 2.2 全工作站當下加工 WIP 加總階梯時序圖 + 動態各工作站獨立 WIP 時序圖 (ST01..ST07) -->
       <div class="glass-card rounded-2xl p-5 sm:p-6 border border-purple-500/30 space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
@@ -373,6 +374,7 @@
           <div id="stationWipSummaryBadges" class="flex flex-wrap gap-2 font-mono text-[11px]"></div>
         </div>
 
+        <!-- 全工作站加總主圖 -->
         <div>
           <div id="stationTotalWipLabel" class="text-xs font-semibold text-purple-300 mb-2">① 所有工作站當下加工 WIP 加總（X 軸：時間 / Y 軸：全站加總 WIP 數量）</div>
           <div class="overflow-x-auto pb-2">
@@ -382,6 +384,7 @@
           </div>
         </div>
 
+        <!-- 動態各工作站獨立 X軸=時間, Y軸=WIP 數量 圖表網格 -->
         <div class="pt-4 border-t border-slate-800/80">
           <div class="flex items-center justify-between mb-3">
             <div id="individualStationsTitle" class="text-xs font-semibold text-slate-300">② 各工作站獨立 WIP 時序圖（X 軸：累計秒數 Time / Y 軸：該站當下 WIP 數量）</div>
@@ -480,6 +483,7 @@
         </div>
       </div>
 
+      <!-- 3.3 Per-Product Flow & Waiting Time Breakdown + Little's Law & Benchmark -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-6 glass-card rounded-2xl p-5 sm:p-6">
           <div class="flex items-center justify-between mb-2">
@@ -487,14 +491,14 @@
             <span id="productCountBadge" class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono text-[10px]">- 件追蹤</span>
           </div>
           <p class="text-xs text-slate-400 mb-3">
-            自動計算各產品在實際經過之所有站間緩衝區的等待時間與流轉狀態。
+            自動計算各產品在所有相鄰站間緩衝區之等待時間與流轉狀態。
           </p>
           <div class="overflow-x-auto rounded-xl border border-slate-800 max-h-96">
             <table class="w-full text-left border-collapse text-xs font-mono">
               <thead class="sticky top-0 bg-slate-900 text-slate-400 border-b border-slate-800">
                 <tr>
                   <th class="py-2.5 px-2.5">產品編號</th>
-                  <th class="py-2.5 px-2.5">實際流轉路徑</th>
+                  <th class="py-2.5 px-2.5">經過路徑</th>
                   <th class="py-2.5 px-2.5 text-right">總緩衝等待</th>
                   <th class="py-2.5 px-2.5">各段等待明細</th>
                   <th class="py-2.5 px-2.5">流轉診斷備註</th>
@@ -547,7 +551,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
             <h3 class="text-sm font-bold text-white">全製程事件明細與異常高亮檢核（ta1_events，目前顯示 <span id="eventCountLabel" class="text-cyan-400">0</span> 筆）</h3>
-            <p class="text-xs text-slate-400">自動高亮：<span class="text-purple-300 font-semibold">逆序／回流作業</span>、<span class="text-amber-300 font-semibold">未閉環滯留件</span> 與 <span class="text-rose-300 font-semibold">起點佔位碼（wip_before_start = 9999）</span></p>
+            <p class="text-xs text-slate-400">自動高亮：<span class="text-purple-300 font-semibold">逆序作業</span>、<span class="text-amber-300 font-semibold">未閉環滯留件</span> 與 <span class="text-rose-300 font-semibold">起點佔位碼（wip_before_start = 9999）</span></p>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <select id="eventBatchFilter" onchange="renderEventsTable()" class="bg-slate-900 border border-slate-700 text-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-cyan-500"></select>
@@ -581,10 +585,10 @@
   </main>
 
   <footer class="border-t border-slate-800/80 mt-10 py-5 text-center text-xs text-slate-500">
-    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ v3.9 階段拓撲同步版
+    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ v3.6 What-If 滑桿範圍 1–60s 版
   </footer>
 
-  <!-- Embedded Supabase Connector & Stage-Aware Dashboard Engine -->
+  <!-- Embedded Supabase Connector & Dynamic Multi-Station Dashboard Engine -->
   <script>
     // =========================================================================
     // 1. SUPABASE CLOUD REST API CONNECTOR
@@ -706,7 +710,7 @@
         );
         const output = {
           metadata: {
-            relay_schema_version: "3.9",
+            relay_schema_version: "3.6",
             timezone: "Asia/Taipei",
             group_id: groups === null ? "ALL" : groups.size === 1 ? [...groups][0] : "MULTI",
             round,
@@ -752,24 +756,29 @@
     // =========================================================================
     const G22_BENCHMARKS = {
       'G22-T3': {
-        makespan: 354.75, outputCount: 4, systemCt: 88.69, lambda: 0.0113,
-        avgWipB1: 0.371, avgWipB2: 1.076, avgTotalWip: 1.447, lineBalance: 81.4
+        makespan: 354.75,
+        outputCount: 4,
+        systemCt: 88.69,
+        lambda: 0.0113,
+        avgWipB1: 0.371,
+        avgWipB2: 1.076,
+        avgTotalWip: 1.447,
+        lineBalance: 81.4
       },
       'G22-T4': {
-        makespan: 300.40, outputCount: 5, systemCt: 60.08, lambda: 0.0166,
-        avgWipB1: 0.520, avgWipB2: 0.960, avgTotalWip: 1.480, lineBalance: 84.2
+        makespan: 300.40,
+        outputCount: 5,
+        systemCt: 60.08,
+        lambda: 0.0166,
+        avgWipB1: 0.520,
+        avgWipB2: 0.960,
+        avgTotalWip: 1.480,
+        lineBalance: 84.2
       }
     };
 
-    const GROUP_STATION_PRESETS = { G03: 7 };
-
-    const GROUP_STAGE_PRESETS = {
-      G03: [
-        ['ST01', 'ST02', 'ST03', 'ST04'], // 第一階段：一、二、三、四站同時平行作業
-        ['ST05'],                         // 第二階段
-        ['ST06'],                         // 第三階段
-        ['ST07']                          // 第四階段（終點）
-      ]
+    const GROUP_STATION_PRESETS = {
+      G03: 7
     };
 
     const STATION_PALETTE = [
@@ -790,7 +799,6 @@
     let activeGroup = null;
     let activeStations = ['ST01', 'ST02', 'ST03'];
     let activeBuffers = ['ST01_ST02', 'ST02_ST03'];
-    let currentTopoGraph = null;
     let currentWipBatchMode = '';
     let wipChartInstance = null;
     let stationTotalWipChartInstance = null;
@@ -801,30 +809,29 @@
     let unclosedProductIdsGlobal = new Set();
     let stationStatsCache = {};
 
+    // What-If 滑桿防刷新狀態
     let simulatorValuesCache = {};
     let lastRenderedSimStationsKey = '';
     let isDraggingSimSlider = false;
 
     // =========================================================================
-    // 3. NON-LINEAR TOPOLOGY GRAPH BUILDER (WITH GROUP_STAGE_PRESETS)
+    // 3. DYNAMIC STATION RESOLUTION PER GROUP (G03 -> 7 STATIONS ST01..ST07)
     // =========================================================================
     function resolveGroupStations(group, baseGroupId) {
       const stSet = new Set();
-      const bufSet = new Set();
 
       const addIfValidStation = (val) => {
         if (!val) return;
         const norm = normalizeStationId(val);
-        if (/^ST\d{2,}$/.test(norm)) stSet.add(norm);
+        if (/^ST\d{2,}$/.test(norm)) {
+          stSet.add(norm);
+        }
       };
 
       (group.ta3_station_flow || []).forEach(r => {
         addIfValidStation(r.station_id);
         addIfValidStation(r.from_station);
         addIfValidStation(r.to_station);
-        if (r.from_station && r.to_station) {
-          bufSet.add(`${normalizeStationId(r.from_station)}_${normalizeStationId(r.to_station)}`);
-        }
       });
 
       (group.ta4_production_run || []).forEach(run => {
@@ -847,14 +854,14 @@
 
       (group.ta1_events || []).forEach(e => addIfValidStation(e.station_id));
       (group.ta2_station_wip || []).forEach(w => {
-        if (String(w.station_id || '').toUpperCase() !== 'GROUP_MODE') addIfValidStation(w.station_id);
+        if (String(w.station_id || '').toUpperCase() !== 'GROUP_MODE') {
+          addIfValidStation(w.station_id);
+        }
       });
 
       (group.ta5_wip_timeline || []).forEach(t => {
         if (t.buffer_id && String(t.buffer_id).includes('_')) {
-          const parts = String(t.buffer_id).split('_');
-          parts.forEach(p => addIfValidStation(p));
-          if (parts.length === 2) bufSet.add(`${normalizeStationId(parts[0])}_${normalizeStationId(parts[1])}`);
+          String(t.buffer_id).split('_').forEach(part => addIfValidStation(part));
         }
       });
 
@@ -873,144 +880,11 @@
       }
 
       const sortedStations = [...stSet].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const buffers = [];
       for (let i = 0; i < sortedStations.length - 1; i++) {
-        bufSet.add(`${sortedStations[i]}_${sortedStations[i + 1]}`);
+        buffers.push(`${sortedStations[i]}_${sortedStations[i + 1]}`);
       }
-      return { stations: sortedStations, buffers: [...bufSet].sort() };
-    }
-
-    function buildTopologyGraph(group, stations) {
-      const edgeMap = new Map();
-      const addEdge = (from, to, sourceType) => {
-        const f = normalizeStationId(from);
-        const t = normalizeStationId(to);
-        if (!f || !t || f === t || !stations.includes(f) || !stations.includes(t)) return;
-        const key = `${f}->${t}`;
-        if (!edgeMap.has(key)) {
-          edgeMap.set(key, { from: f, to: t, count: 0, bufferId: `${f}_${t}`, isFromSchema: false, isRework: false, isSkip: false, isSameStage: false });
-        }
-        const edge = edgeMap.get(key);
-        if (sourceType === 'SCHEMA') edge.isFromSchema = true;
-        if (sourceType === 'EVENT') edge.count += 1;
-      };
-
-      (group.ta3_station_flow || []).forEach(r => {
-        if (r.from_station && r.to_station) addEdge(r.from_station, r.to_station, 'SCHEMA');
-      });
-
-      const events = [...(group.ta1_events || [])].sort(
-        (a, b) => new Date(a.start_time) - new Date(b.start_time)
-      );
-      const byProduct = {};
-      events.forEach(ev => {
-        if (!ev.product_id) return;
-        if (!byProduct[ev.product_id]) byProduct[ev.product_id] = [];
-        byProduct[ev.product_id].push(ev);
-      });
-
-      const uniquePaths = new Map();
-      Object.values(byProduct).forEach(pEvs => {
-        const seq = pEvs.map(e => normalizeStationId(e.station_id));
-        const pathStr = seq.join(' → ');
-        uniquePaths.set(pathStr, (uniquePaths.get(pathStr) || 0) + 1);
-        for (let i = 0; i < seq.length - 1; i++) {
-          addEdge(seq[i], seq[i + 1], 'EVENT');
-        }
-      });
-
-      const rawGid = String(group.base_group_id || group.group_id || selectedCloudGroupId || '').trim().toUpperCase();
-      const matchedPrefix = rawGid.match(/^G\d+/)?.[0] || rawGid;
-      const presetStages = GROUP_STAGE_PRESETS[matchedPrefix];
-
-      if (edgeMap.size === 0) {
-        if (presetStages && presetStages.length > 1) {
-          for (let l = 0; l < presetStages.length - 1; l++) {
-            presetStages[l].forEach(f => {
-              presetStages[l + 1].forEach(t => addEdge(f, t, 'SCHEMA'));
-            });
-          }
-        } else {
-          for (let i = 0; i < stations.length - 1; i++) {
-            addEdge(stations[i], stations[i + 1], 'SCHEMA');
-          }
-        }
-      }
-
-      const edges = [...edgeMap.values()];
-      const layerMap = {};
-      let layers = [];
-
-      if (presetStages && presetStages.length > 0) {
-        const assigned = new Set();
-        layers = presetStages.map((stageArr, layerIdx) => {
-          const valid = stageArr.map(normalizeStationId).filter(s => stations.includes(s));
-          valid.forEach(s => {
-            layerMap[s] = layerIdx;
-            assigned.add(s);
-          });
-          return valid;
-        }).filter(arr => arr.length > 0);
-
-        const extras = stations.filter(s => !assigned.has(s));
-        if (extras.length > 0) {
-          extras.forEach(s => { layerMap[s] = layers.length; });
-          layers.push(extras);
-        }
-      } else {
-        stations.forEach(s => { layerMap[s] = 0; });
-        const stOrder = {};
-        stations.forEach((s, i) => { stOrder[s] = i; });
-        const tempForward = edges.filter(e => stOrder[e.to] > stOrder[e.from]);
-        for (let iter = 0; iter < stations.length; iter++) {
-          let changed = false;
-          tempForward.forEach(e => {
-            if (layerMap[e.from] + 1 > layerMap[e.to]) {
-              layerMap[e.to] = layerMap[e.from] + 1;
-              changed = true;
-            }
-          });
-          if (!changed) break;
-        }
-        const maxLayer = Math.max(...Object.values(layerMap), 0);
-        layers = Array.from({ length: maxLayer + 1 }, () => []);
-        stations.forEach(s => { layers[layerMap[s]].push(s); });
-      }
-
-      edges.forEach(e => {
-        const fl = layerMap[e.from] ?? 0;
-        const tl = layerMap[e.to] ?? 0;
-        e.isRework = tl < fl;
-        e.isSkip = (tl - fl) > 1;
-        e.isSameStage = fl === tl;
-      });
-
-      const entryStations = layers[0] && layers[0].length ? layers[0] : [stations[0]];
-      const exitStations = layers[layers.length - 1] && layers[layers.length - 1].length ? layers[layers.length - 1] : [stations[stations.length - 1]];
-
-      const hasParallel = layers.some(l => l.length > 1);
-      const hasRework = edges.some(e => e.isRework);
-      const hasSkip = edges.some(e => e.isSkip);
-      const isLinear = !hasParallel && !hasRework && !hasSkip;
-
-      let typeLabel = '線性序列拓撲 (Linear)';
-      if (!isLinear) {
-        const tags = [];
-        if (hasParallel) tags.push('平行階段');
-        if (hasSkip) tags.push('跳站');
-        if (hasRework) tags.push('回流重工');
-        typeLabel = `非線性網狀拓撲 (${tags.join(' / ')})`;
-      }
-
-      return {
-        layers,
-        layerMap,
-        edges,
-        entryStations,
-        exitStations,
-        uniquePaths: [...uniquePaths.entries()].sort((a, b) => b[1] - a[1]),
-        typeLabel,
-        isLinear
-      };
+      return { stations: sortedStations, buffers };
     }
 
     // =========================================================================
@@ -1072,10 +946,14 @@
       if (!cloudSnapshot) return;
       const roundSet = new Set();
       cloudSnapshot.pairs.forEach(p => {
-        if (selectedCloudGroupId === 'ALL' || p.group === selectedCloudGroupId) roundSet.add(p.round);
+        if (selectedCloudGroupId === 'ALL' || p.group === selectedCloudGroupId) {
+          roundSet.add(p.round);
+        }
       });
 
-      const availableRounds = [...roundSet].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const availableRounds = [...roundSet].filter(Boolean).sort((a, b) =>
+        a.localeCompare(b, undefined, { numeric: true })
+      );
 
       if (!preserveCurrent || (selectedCloudRound !== 'ALL' && !availableRounds.includes(selectedCloudRound))) {
         selectedCloudRound = 'ALL';
@@ -1137,7 +1015,7 @@
       const displayTitlePrefix = selectedCloudRound === 'ALL' ? gid : `${gid}-${selectedCloudRound.replace('TEST', 'T')}`;
 
       currentDb = {
-        relay_schema_version: '3.9',
+        relay_schema_version: '3.6',
         groups: {
           [gid]: {
             group_id: displayTitlePrefix,
@@ -1191,7 +1069,10 @@
       el.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs font-medium shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
       el.textContent = message;
       container.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3200);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
     }
 
     function formatClock(isoStr, preferClock = null) {
@@ -1226,9 +1107,13 @@
       const sd = Math.sqrt(variance);
       const cv = mean > 0 ? (sd / mean) * 100 : 0;
       return {
-        count: n, mean: Number(mean.toFixed(2)), median: Number(median.toFixed(2)),
-        min: Number(min.toFixed(2)), max: Number(max.toFixed(2)),
-        sd: Number(sd.toFixed(2)), cv: Number(cv.toFixed(1))
+        count: n,
+        mean: Number(mean.toFixed(2)),
+        median: Number(median.toFixed(2)),
+        min: Number(min.toFixed(2)),
+        max: Number(max.toFixed(2)),
+        sd: Number(sd.toFixed(2)),
+        cv: Number(cv.toFixed(1))
       };
     }
 
@@ -1237,7 +1122,9 @@
       const startLock = Math.floor(outputWip / 100);
       const finishCool = outputWip % 100;
       return {
-        testNum, startLock, finishCool,
+        testNum,
+        startLock,
+        finishCool,
         inputLabel: `解碼：測試模式第 ${testNum} 次測試`,
         outputLabel: `開工鎖定 ${startLock} 秒 + 完工冷卻 ${finishCool} 秒`
       };
@@ -1250,79 +1137,71 @@
     }
 
     // =========================================================================
-    // 6. STAGE-AWARE INFINITE BUFFER REBUILDER (G03-T3 MAX WIP = 6 EXACT MATCH)
+    // 6. INFINITE BUFFER REBUILDER (EXACT MATCH WITH TEACHER'S ALGORITHM)
     // =========================================================================
-    function rebuildInfiniteBufferFromEvents(matchedEvents, runStartMs, runEndMs, topoGraph) {
-      const layers = topoGraph.layers;
-      const layerMap = topoGraph.layerMap;
-      const numStages = layers.length;
-
-      // 建立階段間緩衝區清單：例如 G03 為 Stage1_to_Stage2 (ST01~ST04 -> ST05), ST05_ST06, ST06_ST07
-      const stageBufferNames = [];
-      for (let l = 0; l < numStages - 1; l++) {
-        const curLabel = layers[l].length > 1 ? `階段${l + 1}(${layers[l][0]}~${layers[l][layers[l].length - 1]})` : layers[l][0];
-        const nxtLabel = layers[l + 1].length > 1 ? `階段${l + 2}(${layers[l + 1][0]}~${layers[l + 1][layers[l + 1].length - 1]})` : layers[l + 1][0];
-        stageBufferNames.push(`${curLabel}→${nxtLabel}`);
-      }
+    function rebuildInfiniteBufferFromEvents(matchedEvents, runStartMs, runEndMs, stationList, bufferList) {
+      const stationIdxMap = {};
+      stationList.forEach((st, i) => { stationIdxMap[st] = i; });
+      const finalStationIdx = stationList.length - 1;
 
       const sortedEvs = [...matchedEvents].sort((a, b) => {
         const dt = new Date(a.start_time) - new Date(b.start_time);
         return dt !== 0 ? dt : (Number(a.id) - Number(b.id));
       });
 
-      // 偵測期初備料：若某產品首筆加工發生在「第 2 階段以後 (layer > 0)」，則期初已存在於其上游階段緩衝區中
-      const firstLayerByProduct = {};
+      const firstStationByProduct = {};
       sortedEvs.forEach(ev => {
         const pid = ev.product_id;
         const st = normalizeStationId(ev.station_id);
-        if (!(pid in firstLayerByProduct) && st in layerMap) {
-          firstLayerByProduct[pid] = layerMap[st];
+        if (!(pid in firstStationByProduct) && st in stationIdxMap) {
+          firstStationByProduct[pid] = stationIdxMap[st];
         }
       });
 
       const initBufferCounts = {};
-      stageBufferNames.forEach(b => { initBufferCounts[b] = 0; });
-      Object.values(firstLayerByProduct).forEach(lIdx => {
-        if (lIdx > 0 && lIdx - 1 < stageBufferNames.length) {
-          const upBuf = stageBufferNames[lIdx - 1];
+      bufferList.forEach(b => { initBufferCounts[b] = 0; });
+      Object.values(firstStationByProduct).forEach(stIdx => {
+        if (stIdx > 0 && stIdx - 1 < bufferList.length) {
+          const upBuf = bufferList[stIdx - 1];
           initBufferCounts[upBuf] = (initBufferCounts[upBuf] || 0) + 1;
         }
       });
 
-      // 依階段拓撲產生進出緩衝區事件：
-      // - 第 1 階段 (layer 0, 如 ST01~ST04) 開工不扣站間緩衝，完工匯流入下游緩衝 (+1)
-      // - 第 2 階段以後 (layer > 0, 如 ST05~ST07) 開工消耗上游緩衝 (-1)，非終點完工流入下游緩衝 (+1)
       const rawTransitions = [];
       sortedEvs.forEach(ev => {
         const st = normalizeStationId(ev.station_id);
-        const lIdx = layerMap[st];
-        if (lIdx === undefined) return;
+        const stIdx = stationIdxMap[st];
+        if (stIdx === undefined) return;
+
         const sMs = new Date(ev.start_time).getTime();
         const fMs = ev.finish_time ? new Date(ev.finish_time).getTime() : NaN;
 
-        if (lIdx > 0 && !isNaN(sMs)) {
+        if (stIdx > 0 && !isNaN(sMs)) {
+          const upBuf = bufferList[stIdx - 1];
           rawTransitions.push({
             timeMs: Math.max(runStartMs, Math.min(runEndMs, sMs)),
             delta: -1,
-            bufferId: stageBufferNames[lIdx - 1],
+            bufferId: upBuf,
             eventType: `START_CONSUME (${st} 開工)`,
             clock: formatClock(ev.start_time, ev.start_clock)
           });
         }
-        if (lIdx < numStages - 1 && !isNaN(fMs)) {
+
+        if (stIdx < finalStationIdx && !isNaN(fMs)) {
+          const downBuf = bufferList[stIdx];
           rawTransitions.push({
             timeMs: Math.max(runStartMs, Math.min(runEndMs, fMs)),
             delta: 1,
-            bufferId: stageBufferNames[lIdx],
+            bufferId: downBuf,
             eventType: `FINISH_PRODUCE (${st} 完工)`,
             clock: formatClock(ev.finish_time, ev.finish_clock)
           });
         }
       });
 
-      // 同一瞬間先執行 +1 再執行 -1，完整保留交接瞬間最高峰值 (G03-T3 = 6 件)
       rawTransitions.sort((a, b) => (a.timeMs - b.timeMs) || (b.delta - a.delta));
-      return { stageBufferNames, initBufferCounts, rawTransitions };
+
+      return { initBufferCounts, rawTransitions };
     }
 
     function buildActiveStationWipSeries(runEvents, baseStartMs, baseEndMs, stationList) {
@@ -1332,62 +1211,98 @@
         if (!stationList.includes(st)) return;
         const sMs = new Date(ev.start_time).getTime();
         const fMs = ev.finish_time ? new Date(ev.finish_time).getTime() : baseEndMs;
-        if (!isNaN(sMs)) transitions.push({ timeMs: Math.max(baseStartMs, sMs), station: st, delta: 1 });
-        if (!isNaN(fMs) && fMs >= sMs) transitions.push({ timeMs: Math.min(baseEndMs, fMs), station: st, delta: -1 });
+        if (!isNaN(sMs)) {
+          transitions.push({ timeMs: Math.max(baseStartMs, sMs), station: st, delta: 1 });
+        }
+        if (!isNaN(fMs) && fMs >= sMs) {
+          transitions.push({ timeMs: Math.min(baseEndMs, fMs), station: st, delta: -1 });
+        }
       });
 
       transitions.sort((a, b) => (a.timeMs - b.timeMs) || (a.delta - b.delta));
 
       const counts = {};
       stationList.forEach(st => { counts[st] = 0; });
+
       const makePoint = (elapsed) => {
         const pt = { elapsedSec: elapsed, total: 0 };
-        stationList.forEach(st => { pt[st] = counts[st]; pt.total += counts[st]; });
+        stationList.forEach(st => {
+          pt[st] = counts[st];
+          pt.total += counts[st];
+        });
         return pt;
       };
 
       const points = [makePoint(0)];
+
       let idx = 0;
       while (idx < transitions.length) {
         const tMs = transitions[idx].timeMs;
         while (idx < transitions.length && transitions[idx].timeMs === tMs) {
-          counts[transitions[idx].station] = Math.max(0, counts[transitions[idx].station] + transitions[idx].delta);
+          const tr = transitions[idx];
+          counts[tr.station] = Math.max(0, counts[tr.station] + tr.delta);
           idx++;
         }
         const elapsed = Number(((tMs - baseStartMs) / 1000).toFixed(3));
-        if (elapsed === 0) points[0] = makePoint(0);
-        else points.push(makePoint(elapsed));
+        if (elapsed === 0) {
+          points[0] = makePoint(0);
+        } else {
+          points.push(makePoint(elapsed));
+        }
       }
 
       const endSec = Number(((baseEndMs - baseStartMs) / 1000).toFixed(3));
       const lastPt = points[points.length - 1];
-      if (endSec > lastPt.elapsedSec) points.push({ ...lastPt, elapsedSec: endSec });
+      if (endSec > lastPt.elapsedSec) {
+        points.push({ ...lastPt, elapsedSec: endSec });
+      }
 
       const areas = {};
       stationList.forEach(st => { areas[st] = 0; });
-      let areaTot = 0, maxTotal = 0;
+      let areaTot = 0;
+      let maxTotal = 0;
+
       for (let i = 0; i < points.length - 1; i++) {
         const dt = Math.max(0, points[i + 1].elapsedSec - points[i].elapsedSec);
-        stationList.forEach(st => { areas[st] += points[i][st] * dt; });
+        stationList.forEach(st => {
+          areas[st] += points[i][st] * dt;
+        });
         areaTot += points[i].total * dt;
         if (points[i].total > maxTotal) maxTotal = points[i].total;
       }
 
       const span = Math.max(endSec, 0.001);
       const avgByStation = {};
-      stationList.forEach(st => { avgByStation[st] = Number((areas[st] / span).toFixed(3)); });
-      return { points, avgByStation, avgTotal: Number((areaTot / span).toFixed(3)), maxTotal };
+      stationList.forEach(st => {
+        avgByStation[st] = Number((areas[st] / span).toFixed(3));
+      });
+
+      return {
+        points,
+        avgByStation,
+        avgTotal: Number((areaTot / span).toFixed(3)),
+        maxTotal
+      };
     }
 
-    function computeTimeWeightedWipAnalytics(group, topoGraph) {
-      const runs = [...(group.ta4_production_run || [])].sort((a, b) => new Date(a.started_at) - new Date(b.started_at));
+    function computeTimeWeightedWipAnalytics(group) {
+      const runs = [...(group.ta4_production_run || [])].sort(
+        (a, b) => new Date(a.started_at) - new Date(b.started_at)
+      );
       const events = group.ta1_events || [];
       const results = {};
 
+      const lastStation = activeStations[activeStations.length - 1] || 'ST03';
+
       const effectiveRuns = runs.length > 0 ? runs : [{
-        id: 'VIRTUAL-RUN', flow_key: `${group.group_id || 'RUN'}-LIVE`,
-        started_at: events.length > 0 ? events.reduce((m, e) => new Date(e.start_time) < new Date(m) ? e.start_time : m, events[0].start_time) : new Date().toISOString(),
-        ended_at: events.length > 0 ? events.reduce((m, e) => new Date(e.finish_time || e.start_time) > new Date(m) ? (e.finish_time || e.start_time) : m, events[0].finish_time || events[0].start_time) : new Date(Date.now() + 60000).toISOString()
+        id: 'VIRTUAL-RUN',
+        flow_key: `${group.group_id || 'RUN'}-LIVE`,
+        started_at: events.length > 0
+          ? events.reduce((m, e) => new Date(e.start_time) < new Date(m) ? e.start_time : m, events[0].start_time)
+          : new Date().toISOString(),
+        ended_at: events.length > 0
+          ? events.reduce((m, e) => new Date(e.finish_time || e.start_time) > new Date(m) ? (e.finish_time || e.start_time) : m, events[0].finish_time || events[0].start_time)
+          : new Date(Date.now() + 60000).toISOString()
       }];
 
       effectiveRuns.forEach(run => {
@@ -1402,47 +1317,82 @@
           return sMs >= runStartMs - 1000 && sMs <= runEndMs + 1000;
         });
 
-        const rebuilt = rebuildInfiniteBufferFromEvents(matchedTa1Events, runStartMs, runEndMs, topoGraph);
+        const rebuilt = rebuildInfiniteBufferFromEvents(matchedTa1Events, runStartMs, runEndMs, activeStations, activeBuffers);
         const bufState = { ...rebuilt.initBufferCounts };
-        const bufAreas = {}, bufZeroTime = {};
-        rebuilt.stageBufferNames.forEach(b => { bufAreas[b] = 0; bufZeroTime[b] = 0; });
+        const bufAreas = {};
+        const bufZeroTime = {};
+        activeBuffers.forEach(b => {
+          bufAreas[b] = 0;
+          bufZeroTime[b] = 0;
+        });
+
         const getSumBufWip = () => Object.values(bufState).reduce((s, v) => s + v, 0);
 
         const steps = [];
-        let prevTimeMs = runStartMs, maxTotalBufWip = getSumBufWip(), totalStarvedSec = 0, starvedCount = 0;
+        let prevTimeMs = runStartMs;
+        let maxTotalBufWip = getSumBufWip();
+        let totalStarvedSec = 0;
+        let starvedCount = 0;
+
         const initActiveBufs = Object.entries(bufState).filter(([, v]) => v > 0).map(([k, v]) => `${k}(${v})`);
 
         steps.push({
-          flowKey: fKey, clock: formatClock(run.started_at), elapsedSec: 0,
+          flowKey: fKey,
+          clock: formatClock(run.started_at),
+          elapsedSec: 0,
           eventType: initActiveBufs.length > 0 ? 'RUN_START (含期初 INIT)' : 'RUN_START',
           bufferId: initActiveBufs.length > 0 ? initActiveBufs.join(', ') : '-',
-          changeStr: '-', bufSnapshot: { ...bufState }, totalWip: getSumBufWip(), dtSec: 0, areaTotal: 0
+          changeStr: '-',
+          bufSnapshot: { ...bufState },
+          totalWip: getSumBufWip(),
+          dtSec: 0,
+          areaTotal: 0
         });
 
         rebuilt.rawTransitions.forEach(tr => {
           const dt = Math.max(0, (tr.timeMs - prevTimeMs) / 1000);
+
           let stepAreaSum = 0;
           Object.keys(bufState).forEach(bKey => {
             const a = bufState[bKey] * dt;
             bufAreas[bKey] = (bufAreas[bKey] || 0) + a;
             stepAreaSum += a;
-            if (bufState[bKey] === 0) bufZeroTime[bKey] = (bufZeroTime[bKey] || 0) + dt;
+            if (bufState[bKey] === 0) {
+              bufZeroTime[bKey] = (bufZeroTime[bKey] || 0) + dt;
+            }
           });
-          if (getSumBufWip() === 0 && dt > 0) { totalStarvedSec += dt; starvedCount++; }
-          steps[steps.length - 1].dtSec = Number(dt.toFixed(3));
-          steps[steps.length - 1].areaTotal = Number(stepAreaSum.toFixed(2));
+
+          if (getSumBufWip() === 0 && dt > 0) {
+            totalStarvedSec += dt;
+            starvedCount++;
+          }
+
+          const lastStep = steps[steps.length - 1];
+          lastStep.dtSec = Number(dt.toFixed(3));
+          lastStep.areaTotal = Number(stepAreaSum.toFixed(2));
 
           const prevVal = bufState[tr.bufferId] ?? 0;
           const nextVal = Math.max(0, prevVal + tr.delta);
           bufState[tr.bufferId] = nextVal;
+
           const currentTotal = getSumBufWip();
-          if (currentTotal > maxTotalBufWip) maxTotalBufWip = currentTotal;
+          if (currentTotal > maxTotalBufWip) {
+            maxTotalBufWip = currentTotal;
+          }
 
           steps.push({
-            flowKey: fKey, clock: tr.clock, elapsedSec: Number(((tr.timeMs - runStartMs) / 1000).toFixed(3)),
-            eventType: tr.eventType, bufferId: tr.bufferId, changeStr: `${prevVal} → ${nextVal}`,
-            bufSnapshot: { ...bufState }, totalWip: currentTotal, dtSec: 0, areaTotal: 0
+            flowKey: fKey,
+            clock: tr.clock,
+            elapsedSec: Number(((tr.timeMs - runStartMs) / 1000).toFixed(3)),
+            eventType: tr.eventType,
+            bufferId: tr.bufferId,
+            changeStr: `${prevVal} → ${nextVal}`,
+            bufSnapshot: { ...bufState },
+            totalWip: currentTotal,
+            dtSec: 0,
+            areaTotal: 0
           });
+
           prevTimeMs = tr.timeMs;
         });
 
@@ -1452,20 +1402,35 @@
           const a = bufState[bKey] * tailDt;
           bufAreas[bKey] = (bufAreas[bKey] || 0) + a;
           tailAreaSum += a;
-          if (bufState[bKey] === 0) bufZeroTime[bKey] = (bufZeroTime[bKey] || 0) + tailDt;
+          if (bufState[bKey] === 0) {
+            bufZeroTime[bKey] = (bufZeroTime[bKey] || 0) + tailDt;
+          }
         });
-        if (getSumBufWip() === 0 && tailDt > 0) { totalStarvedSec += tailDt; starvedCount++; }
-        steps[steps.length - 1].dtSec = Number(tailDt.toFixed(3));
-        steps[steps.length - 1].areaTotal = Number(tailAreaSum.toFixed(2));
+        if (getSumBufWip() === 0 && tailDt > 0) {
+          totalStarvedSec += tailDt;
+          starvedCount++;
+        }
+
+        const lastStep = steps[steps.length - 1];
+        lastStep.dtSec = Number(tailDt.toFixed(3));
+        lastStep.areaTotal = Number(tailAreaSum.toFixed(2));
 
         steps.push({
-          flowKey: fKey, clock: formatClock(run.ended_at), elapsedSec: makespanSec,
-          eventType: 'RUN_CLOSED', bufferId: '-', changeStr: '-',
-          bufSnapshot: { ...bufState }, totalWip: getSumBufWip(), dtSec: 0, areaTotal: 0
+          flowKey: fKey,
+          clock: formatClock(run.ended_at),
+          elapsedSec: makespanSec,
+          eventType: 'RUN_CLOSED',
+          bufferId: '-',
+          changeStr: '-',
+          bufSnapshot: { ...bufState },
+          totalWip: getSumBufWip(),
+          dtSec: 0,
+          areaTotal: 0
         });
 
-        const runFinishUnits = matchedTa1Events.filter(e => topoGraph.exitStations.includes(normalizeStationId(e.station_id))).length;
+        const runFinishUnits = matchedTa1Events.filter(e => normalizeStationId(e.station_id) === lastStation).length;
         const stationActiveWip = buildActiveStationWipSeries(matchedTa1Events, runStartMs, runEndMs, activeStations);
+
         const totalAreaAllBuf = Object.values(bufAreas).reduce((s, v) => s + v, 0);
         const avgTotalWip = makespanSec > 0 ? totalAreaAllBuf / makespanSec : 0;
         const systemCt = runFinishUnits > 0 ? makespanSec / runFinishUnits : 0;
@@ -1473,41 +1438,53 @@
         const littlesW = lambda > 0 ? avgTotalWip / lambda : 0;
 
         results[fKey] = {
-          flowKey: fKey, runId: run.id, makespanSec,
-          eventRecordCount: matchedTa1Events.length, wipEventCount: rebuilt.rawTransitions.length + initActiveBufs.length,
-          stageBufferNames: rebuilt.stageBufferNames,
-          bufAreas, bufZeroTime, endBufState: { ...bufState },
-          avgTotalWip: Number(avgTotalWip.toFixed(3)), maxTotalBufWip,
+          flowKey: fKey,
+          runId: run.id,
+          makespanSec,
+          eventRecordCount: matchedTa1Events.length,
+          wipEventCount: rebuilt.rawTransitions.length + initActiveBufs.length,
+          bufAreas,
+          bufZeroTime,
+          endBufState: { ...bufState },
+          avgTotalWip: Number(avgTotalWip.toFixed(3)),
+          maxTotalBufWip,
           totalStarvedSec: Number(totalStarvedSec.toFixed(1)),
           avgStarvedSec: starvedCount > 0 ? Number((totalStarvedSec / starvedCount).toFixed(1)) : 0,
-          outputUnits: runFinishUnits, systemCt: Number(systemCt.toFixed(2)),
-          lambda: Number(lambda.toFixed(4)), littlesW: Number(littlesW.toFixed(2)),
-          steps, stationActiveWip
+          outputUnits: runFinishUnits,
+          systemCt: Number(systemCt.toFixed(2)),
+          lambda: Number(lambda.toFixed(4)),
+          littlesW: Number(littlesW.toFixed(2)),
+          steps,
+          stationActiveWip
         };
       });
+
       return results;
     }
 
     // =========================================================================
-    // 7. ANOMALY & DIAGNOSTIC DETECTION ENGINE (STAGE-AWARE)
+    // 7. ANOMALY & DIAGNOSTIC DETECTION ENGINE (N-STATION AWARE)
     // =========================================================================
-    function analyzeAnomalies(group, topoGraph) {
-      const events = [...(group.ta1_events || [])].sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
-      const layerMap = topoGraph.layerMap;
-      const exitStations = topoGraph.exitStations;
+    function analyzeAnomalies(group) {
+      const events = [...(group.ta1_events || [])].sort(
+        (a, b) => new Date(a.start_time) - new Date(b.start_time)
+      );
+      const stationOrder = {};
+      activeStations.forEach((st, idx) => { stationOrder[st] = idx + 1; });
+      const finalStation = activeStations[activeStations.length - 1] || 'ST03';
 
       const productHistory = {};
       reverseEventIdsGlobal = new Set();
       unclosedProductIdsGlobal = new Set();
-      const reverseProducts = [];
 
+      const reverseProducts = [];
       events.forEach(ev => {
         const pid = ev.product_id;
         const normSt = normalizeStationId(ev.station_id);
         if (!productHistory[pid]) productHistory[pid] = [];
-        const prevMaxLayer = productHistory[pid].reduce((m, s) => Math.max(m, layerMap[s] ?? 0), 0);
-        const curLayer = layerMap[normSt] ?? 0;
-        if (curLayer < prevMaxLayer) {
+        const prevMax = productHistory[pid].reduce((m, s) => Math.max(m, stationOrder[s] || 0), 0);
+        const cur = stationOrder[normSt] || 0;
+        if (cur < prevMax) {
           reverseEventIdsGlobal.add(ev.id);
           if (!reverseProducts.includes(pid)) reverseProducts.push(pid);
         }
@@ -1515,11 +1492,29 @@
       });
 
       Object.entries(productHistory).forEach(([pid, stations]) => {
-        if (!stations.some(s => exitStations.includes(s))) unclosedProductIdsGlobal.add(pid);
+        if (!stations.includes(finalStation)) {
+          unclosedProductIdsGlobal.add(pid);
+        }
+      });
+
+      const timeline = group.ta5_wip_timeline || [];
+      const seenKeys = new Set();
+      let duplicateTimelineCount = 0;
+      timeline.forEach(t => {
+        if (t.source_event_id) {
+          const k = `${t.source_event_id}|${t.event_type}|${t.buffer_id}`;
+          if (seenKeys.has(k)) duplicateTimelineCount++;
+          else seenKeys.add(k);
+        }
       });
 
       const wip9999Count = events.filter(e => e.wip_before_start === 9999).length;
-      return { reverseProducts, unclosedProducts: [...unclosedProductIdsGlobal], duplicateTimelineCount: 0, wip9999Count };
+      return {
+        reverseProducts,
+        unclosedProducts: [...unclosedProductIdsGlobal],
+        duplicateTimelineCount,
+        wip9999Count
+      };
     }
 
     // =========================================================================
@@ -1535,15 +1530,11 @@
       activeStations = resolved.stations;
       activeBuffers = resolved.buffers;
 
-      currentTopoGraph = buildTopologyGraph(activeGroup, activeStations);
-
-      const schemaVer = currentDb.relay_schema_version || activeGroup.relay_schema_version || '3.9';
+      const schemaVer = currentDb.relay_schema_version || activeGroup.relay_schema_version || '3.6';
       document.getElementById('dashboardTitle').textContent = `${activeGroup.group_id} 產線雲端 Digital Shadow 與基準績效診斷看板`;
-      document.getElementById('dashboardSubtitle').textContent = `即時串接 Supabase 五張資料表 ‧ ${currentTopoGraph.typeLabel} ‧ 時間加權 WIP 診斷`;
+      document.getElementById('dashboardSubtitle').textContent = `即時串接 Supabase 五張資料表 (${activeStations.join(' → ')}) ‧ 無限 Buffer 歷史 Event 重建 ‧ 時間加權 WIP 診斷`;
       document.getElementById('stationCountBadge').textContent = `工作站數量：${activeStations.length} 站 (${activeStations[0]}~${activeStations[activeStations.length - 1]})`;
-      document.getElementById('topologyTypeBadge').textContent = currentTopoGraph.typeLabel;
-      document.getElementById('topologyEdgeSummary').textContent = `共 ${currentTopoGraph.layers.length} 個階段 / ${currentTopoGraph.edges.length} 條流轉路徑`;
-      document.getElementById('metaSchemaVersion').textContent = `v${schemaVer} (${activeStations.length}站)`;
+      document.getElementById('metaSchemaVersion').textContent = `v${schemaVer} (${activeStations.length}站模式)`;
       document.getElementById('metaExportedAt').textContent = formatDateTime(activeGroup.exported_at).slice(0, 19);
 
       const events = activeGroup.ta1_events || [];
@@ -1556,6 +1547,7 @@
       const allClosed = runs.length > 0 && runs.every(r => r.status === 'CLOSED');
       document.getElementById('metaStatus').textContent = allClosed ? 'CLOSED (所有批次已結案)' : 'RUNNING (生產執行中)';
 
+      // Group Mode Decoding (TA2)
       const ta2List = activeGroup.ta2_station_wip || [];
       const groupModeRow = ta2List.find(r => String(r.station_id || '').toUpperCase() === 'GROUP_MODE') || ta2List[0];
       let rawModeStr = '模式 #-';
@@ -1573,36 +1565,44 @@
         lockCodeStr = `鎖定 #${groupModeRow.output_wip}`;
       }
 
+      // Topology source badge
       const ta3 = activeGroup.ta3_station_flow || [];
       const topoBadge = document.getElementById('topologySourceBadge');
       if (ta3.length === 0) {
         topoBadge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/35';
-        topoBadge.textContent = `⚠ 由 ta1_events 實際軌跡重建拓撲`;
+        topoBadge.textContent = `⚠ ta3_station_flow 為空 ‧ 已自動解析 ${activeStations.length} 站拓撲 (${activeStations[0]}→${activeStations[activeStations.length - 1]})`;
       } else {
         topoBadge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/35';
-        topoBadge.textContent = `✓ 已載入 ta3_station_flow (${ta3.length} 筆)`;
+        topoBadge.textContent = `✓ 已載入 ${activeStations.length} 站拓撲 (${activeStations.join(' → ')})`;
       }
 
+      // Compute Station KPIs across all dynamic stations
       stationStatsCache = {};
       activeStations.forEach(st => {
         const durations = events.filter(e => normalizeStationId(e.station_id) === st).map(e => Number(e.duration_sec));
         stationStatsCache[st] = computeDetailedStats(durations);
       });
 
-      const nonZeroMeans = activeStations.map(st => ({ id: st, val: stationStatsCache[st].mean })).filter(x => x.val > 0).sort((a, b) => b.val - a.val);
+      const nonZeroMeans = activeStations
+        .map(st => ({ id: st, val: stationStatsCache[st].mean }))
+        .filter(x => x.val > 0)
+        .sort((a, b) => b.val - a.val);
+
       const bottleneckId = nonZeroMeans.length > 0 ? nonZeroMeans[0].id : activeStations[0];
       const fastestId = nonZeroMeans.length > 0 ? nonZeroMeans[nonZeroMeans.length - 1].id : activeStations[activeStations.length - 1];
 
-      computedBatchAnalytics = computeTimeWeightedWipAnalytics(activeGroup, currentTopoGraph);
+      // Compute Time-Weighted & Rebuilt Infinite Buffer Analytics
+      computedBatchAnalytics = computeTimeWeightedWipAnalytics(activeGroup);
       const batchKeys = Object.keys(computedBatchAnalytics);
       if (!batchKeys.includes(currentWipBatchMode) && currentWipBatchMode !== 'ALL') {
         currentWipBatchMode = batchKeys[0] || 'ALL';
       }
 
-      renderNonLinearTopology(currentTopoGraph, events, bottleneckId, fastestId, rawModeStr, lockCodeStr);
+      renderDynamicTopology(events, bottleneckId, fastestId, rawModeStr, lockCodeStr);
       renderDynamicSimulatorSliders();
       renderBatchSwitcher(batchKeys);
 
+      // Populate Module 5 Filters dynamically
       const batchSelect = document.getElementById('eventBatchFilter');
       const prevBatchFilter = batchSelect.value;
       const prefixes = [...new Set(events.map(e => getProductBatchPrefix(e.product_id)))].sort();
@@ -1617,86 +1617,108 @@
       stSelect.innerHTML = `<option value="ALL">工站篩選：全部工站 (${activeStations.length}站)</option>` +
         activeStations.map(st => `<option value="${st}" ${prevStFilter === st ? 'selected' : ''}>${st}</option>`).join('');
 
-      const anomalies = analyzeAnomalies(activeGroup, currentTopoGraph);
+      const anomalies = analyzeAnomalies(activeGroup);
       renderWipModule();
       renderKpiSection(bottleneckId, fastestId);
       updateSimulator();
       renderProductWaitingTable();
       renderBenchmarkTable();
-      renderDiagnosticsModule(anomalies, bottleneckId, fastestId, currentTopoGraph);
+      renderDiagnosticsModule(anomalies, bottleneckId, fastestId);
       renderEventsTable();
     }
 
-    function renderNonLinearTopology(topoGraph, events, bottleneckId, fastestId, rawModeStr, lockCodeStr) {
+    function renderDynamicTopology(events, bottleneckId, fastestId, rawModeStr, lockCodeStr) {
       const container = document.getElementById('dynamicTopologyContainer');
       const batchKeys = Object.keys(computedBatchAnalytics);
       const activeBatch = computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[batchKeys[0]];
       const endBufs = activeBatch ? activeBatch.endBufState : {};
 
       let html = `
-        <div id="topoNode_RAW_IN" class="w-28 shrink-0 flex flex-col items-center justify-center p-3 rounded-xl bg-slate-900/95 border border-cyan-500/40 text-center shadow-lg">
+        <div class="w-28 shrink-0 flex flex-col items-center justify-center p-3 rounded-xl bg-slate-900/90 border border-slate-700 text-center">
           <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">起點投料</span>
           <span class="text-sm font-mono font-bold text-cyan-400 mt-1">RAW IN</span>
           <span class="text-[10px] font-mono text-slate-400 mt-1">${rawModeStr}</span>
-          <span class="text-[9px] text-slate-500">WIP: 9999</span>
+          <span class="text-[9px] text-slate-500">起點 WIP: 9999</span>
+        </div>
+        <div class="w-8 shrink-0 flex items-center justify-center">
+          <div class="flow-arrow w-full"></div>
         </div>
       `;
 
-      topoGraph.layers.forEach((layerStations, layerIdx) => {
-        const isParallelLayer = layerStations.length > 1;
-        html += `<div class="flex flex-col justify-center gap-3 shrink-0" data-layer="${layerIdx}">`;
-        if (isParallelLayer) {
-          html += `<div class="text-center text-[10px] font-mono font-semibold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 rounded-lg py-0.5 px-2">平行階段 #${layerIdx + 1}（${layerStations.join(' / ')}）</div>`;
+      activeStations.forEach((st, idx) => {
+        const s = stationStatsCache[st] || { mean: 0, cv: 0, count: 0 };
+        const isBn = st === bottleneckId && s.mean > 0;
+        const isFast = st === fastestId && s.mean > 0 && st !== bottleneckId;
+
+        let cardClass = 'w-44 shrink-0 rounded-2xl bg-slate-900 border border-slate-700/80 p-3.5 relative';
+        let badgeClass = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-slate-800 text-slate-300 border border-slate-700';
+        let badgeText = `工站 #${idx + 1}`;
+        let meanTextClass = 'text-cyan-300 font-bold';
+
+        if (isBn) {
+          cardClass = 'w-44 shrink-0 rounded-2xl bg-slate-900 border-2 bottleneck-pulse p-3.5 relative';
+          badgeClass = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40';
+          badgeText = '主要瓶頸站';
+          meanTextClass = 'text-rose-300 font-bold';
+        } else if (isFast) {
+          cardClass = 'w-44 shrink-0 rounded-2xl bg-slate-900 border border-emerald-500/50 p-3.5 relative';
+          badgeClass = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+          badgeText = '節拍最快站';
+          meanTextClass = 'text-emerald-300 font-bold';
+        } else if (s.cv > 35) {
+          cardClass = 'w-44 shrink-0 rounded-2xl bg-slate-900 border border-amber-500/60 p-3.5 relative';
+          badgeClass = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40';
+          badgeText = '高波動工站';
+          meanTextClass = 'text-amber-300 font-bold';
         }
-        layerStations.forEach(st => {
-          const s = stationStatsCache[st] || { mean: 0, cv: 0, count: 0 };
-          const isBn = st === bottleneckId && s.mean > 0;
-          const isFast = st === fastestId && s.mean > 0 && st !== bottleneckId;
 
-          let cardClass = 'w-44 rounded-2xl bg-slate-900/95 border border-slate-700/90 p-3.5 relative shadow-xl';
-          let badgeClass = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-slate-800 text-slate-300 border border-slate-700';
-          let badgeText = `階段 ${layerIdx + 1}`;
-          let meanTextClass = 'text-cyan-300 font-bold';
+        html += `
+          <div class="${cardClass}">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full ${s.count > 0 ? 'bg-cyan-400' : 'bg-slate-600'}"></span>
+                <span class="text-base font-mono font-bold text-white">${st}</span>
+              </div>
+              <span class="${badgeClass}">${badgeText}</span>
+            </div>
+            <div class="text-[10px] font-mono text-slate-400 mb-1.5">狀態：<span class="text-slate-200">${s.count > 0 ? 'RECORDED' : 'NO DATA'}</span></div>
+            <div class="text-xs text-slate-400 space-y-1 font-mono border-t border-slate-800 pt-1.5">
+              <div class="flex justify-between"><span>Mean CT:</span><span class="${meanTextClass}">${s.mean > 0 ? s.mean.toFixed(2) + 's' : '-'}</span></div>
+              <div class="flex justify-between"><span>CV 波動:</span><span class="text-slate-200">${s.mean > 0 ? s.cv.toFixed(1) + '%' : '-'}</span></div>
+              <div class="flex justify-between"><span>完工樣本:</span><span class="text-slate-200">${s.count} 組</span></div>
+            </div>
+          </div>
+        `;
 
-          if (isBn) {
-            cardClass = 'w-44 rounded-2xl bg-slate-900/95 border-2 bottleneck-pulse p-3.5 relative shadow-xl';
-            badgeClass = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40';
-            badgeText = '主要瓶頸站';
-            meanTextClass = 'text-rose-300 font-bold';
-          } else if (isFast) {
-            cardClass = 'w-44 rounded-2xl bg-slate-900/95 border border-emerald-500/50 p-3.5 relative shadow-xl';
-            badgeClass = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-            badgeText = '節拍最快站';
-            meanTextClass = 'text-emerald-300 font-bold';
-          } else if (s.cv > 35) {
-            cardClass = 'w-44 rounded-2xl bg-slate-900/95 border border-amber-500/60 p-3.5 relative shadow-xl';
-            badgeClass = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40';
-            badgeText = '高波動工站';
-            meanTextClass = 'text-amber-300 font-bold';
-          }
+        if (idx < activeStations.length - 1) {
+          const bufId = `${st}_${activeStations[idx + 1]}`;
+          const latestWip = endBufs[bufId] ?? 0;
+          const bufCardClass = latestWip > 0
+            ? 'w-full rounded-xl bg-amber-500/15 border-2 border-amber-500/70 p-2 text-center shadow-lg shadow-amber-500/10'
+            : 'w-full rounded-xl bg-slate-800/90 border border-cyan-500/40 p-2 text-center';
 
           html += `
-            <div id="topoNode_${st}" class="${cardClass}">
-              <div class="flex items-center justify-between mb-1.5">
-                <div class="flex items-center gap-1.5">
-                  <span class="w-2 h-2 rounded-full ${s.count > 0 ? 'bg-cyan-400' : 'bg-slate-600'}"></span>
-                  <span class="text-base font-mono font-bold text-white">${st}</span>
+            <div class="w-28 shrink-0 flex flex-col items-center">
+              <div class="${bufCardClass}">
+                <span class="block text-[10px] font-mono text-cyan-300 font-bold">Buffer ${idx + 1}</span>
+                <span class="block text-[9px] font-mono text-cyan-200/80">${bufId}</span>
+                <div class="my-1 flex items-center justify-center gap-1">
+                  <span class="text-[11px] text-slate-300">WIP =</span>
+                  <span class="text-base font-mono font-bold text-cyan-400">${latestWip}</span>
+                  <span class="text-[10px] text-cyan-300">組</span>
                 </div>
-                <span class="${badgeClass}">${badgeText}</span>
+                <span class="block text-[9px] leading-tight text-cyan-100 bg-cyan-500/20 rounded px-1 py-0.5 font-semibold">
+                  ${latestWip > 0 ? `殘留 ${latestWip} 組` : '已清空'}
+                </span>
               </div>
-              <div class="text-[10px] font-mono text-slate-400 mb-1.5">狀態：<span class="text-slate-200">${s.count > 0 ? 'RECORDED' : 'IDLE'}</span></div>
-              <div class="text-xs text-slate-400 space-y-1 font-mono border-t border-slate-800 pt-1.5">
-                <div class="flex justify-between"><span>Mean CT:</span><span class="${meanTextClass}">${s.mean > 0 ? s.mean.toFixed(2) + 's' : '-'}</span></div>
-                <div class="flex justify-between"><span>CV 波動:</span><span class="text-slate-200">${s.mean > 0 ? s.cv.toFixed(1) + '%' : '-'}</span></div>
-                <div class="flex justify-between"><span>完工樣本:</span><span class="text-slate-200">${s.count} 件</span></div>
-              </div>
+              <div class="flow-arrow w-full mt-2"></div>
             </div>
           `;
-        });
-        html += `</div>`;
+        }
       });
 
-      const finalEvents = events.filter(e => topoGraph.exitStations.includes(normalizeStationId(e.station_id)));
+      const finalSt = activeStations[activeStations.length - 1];
+      const finalEvents = events.filter(e => normalizeStationId(e.station_id) === finalSt);
       const batchCounts = {};
       finalEvents.forEach(e => {
         const p = getProductBatchPrefix(e.product_id).replace('TEST', 'T');
@@ -1705,8 +1727,11 @@
       const breakdownStr = Object.entries(batchCounts).map(([k, v]) => `${k}:${v}`).join(' + ') || '-';
 
       html += `
-        <div id="topoNode_OUT" class="w-28 shrink-0 flex flex-col items-center justify-center p-3 rounded-xl bg-slate-900/95 border border-emerald-500/50 text-center shadow-lg">
-          <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">終點產出</span>
+        <div class="w-8 shrink-0 flex items-center justify-center">
+          <div class="flow-arrow w-full"></div>
+        </div>
+        <div class="w-28 shrink-0 flex flex-col items-center justify-center p-3 rounded-xl bg-slate-900/90 border border-emerald-500/40 text-center">
+          <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">終點產出 (${finalSt})</span>
           <span class="text-lg font-mono font-bold text-emerald-400 mt-1">${finalEvents.length} 組</span>
           <span class="text-[9px] font-mono text-slate-400 mt-0.5">${breakdownStr}</span>
           <span class="text-[9px] font-mono text-indigo-300">${lockCodeStr}</span>
@@ -1714,120 +1739,9 @@
       `;
 
       container.innerHTML = html;
-
-      const pathsBar = document.getElementById('routingPathsBar');
-      if (topoGraph.uniquePaths.length > 0) {
-        pathsBar.innerHTML = `<span class="text-slate-400">實際偵測路徑：</span>` + topoGraph.uniquePaths.slice(0, 6).map(([p, cnt]) =>
-          `<span class="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-cyan-300">${p} <span class="text-slate-400">(${cnt}件)</span></span>`
-        ).join('');
-      } else {
-        pathsBar.innerHTML = `<span class="text-slate-500">尚無實際產品流轉軌跡紀錄。</span>`;
-      }
-
-      requestAnimationFrame(() => drawTopologySvgEdges(topoGraph, endBufs));
     }
 
-    function drawTopologySvgEdges(topoGraph, endBufs) {
-      const wrapper = document.getElementById('topologyGraphWrapper');
-      const svg = document.getElementById('topologySvgLayer');
-      if (!wrapper || !svg) return;
-
-      const wrapRect = wrapper.getBoundingClientRect();
-      const width = wrapper.scrollWidth;
-      const height = wrapper.scrollHeight;
-      svg.setAttribute('width', width);
-      svg.setAttribute('height', height);
-      svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-
-      const defs = `
-        <defs>
-          <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
-          </marker>
-          <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
-          </marker>
-          <marker id="arrowPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#c084fc" />
-          </marker>
-        </defs>
-      `;
-
-      const getAnchor = (id, side) => {
-        const el = document.getElementById(`topoNode_${id}`);
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        const x = (side === 'right' ? r.right : side === 'left' ? r.left : (r.left + r.right) / 2) - wrapRect.left;
-        const y = (side === 'top' ? r.top : side === 'bottom' ? r.bottom : (r.top + r.bottom) / 2) - wrapRect.top;
-        return { x, y };
-      };
-
-      const pathsHtml = [];
-
-      topoGraph.entryStations.forEach(st => {
-        const a = getAnchor('RAW_IN', 'right');
-        const b = getAnchor(st, 'left');
-        if (!a || !b) return;
-        const cx = (a.x + b.x) / 2;
-        pathsHtml.push(`<path d="M ${a.x} ${a.y} C ${cx} ${a.y}, ${cx} ${b.y}, ${b.x - 2} ${b.y}" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrowCyan)" opacity="0.85" />`);
-      });
-
-      topoGraph.exitStations.forEach(st => {
-        const a = getAnchor(st, 'right');
-        const b = getAnchor('OUT', 'left');
-        if (!a || !b) return;
-        const cx = (a.x + b.x) / 2;
-        pathsHtml.push(`<path d="M ${a.x} ${a.y} C ${cx} ${a.y}, ${cx} ${b.y}, ${b.x - 2} ${b.y}" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowCyan)" opacity="0.85" />`);
-      });
-
-      topoGraph.edges.forEach((edge, idx) => {
-        if (edge.isSameStage) {
-          const a = getAnchor(edge.from, 'right');
-          const b = getAnchor(edge.to, 'right');
-          if (!a || !b) return;
-          const arcX = Math.max(a.x, b.x) + 18;
-          pathsHtml.push(`<path d="M ${a.x} ${a.y} C ${arcX} ${a.y}, ${arcX} ${b.y}, ${b.x} ${b.y}" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.45" />`);
-          return;
-        }
-
-        if (edge.isRework) {
-          const a = getAnchor(edge.from, 'bottom');
-          const b = getAnchor(edge.to, 'bottom');
-          if (!a || !b) return;
-          const dropY = Math.max(a.y, b.y) + 28 + (idx % 2) * 14;
-          const d = `M ${a.x} ${a.y} C ${a.x} ${dropY}, ${b.x} ${dropY}, ${b.x} ${b.y + 4}`;
-          pathsHtml.push(`<path d="${d}" fill="none" stroke="#c084fc" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrowPurple)" />`);
-          const lx = (a.x + b.x) / 2, ly = dropY - 4;
-          pathsHtml.push(`<rect x="${lx - 26}" y="${ly - 10}" width="52" height="16" rx="6" fill="#0f172a" stroke="#a855f7" stroke-width="1" />`);
-          pathsHtml.push(`<text x="${lx}" y="${ly + 2}" text-anchor="middle" fill="#e9d5ff" font-size="9" font-family="JetBrains Mono">回流 ${edge.count}</text>`);
-        } else if (edge.isSkip) {
-          const a = getAnchor(edge.from, 'top');
-          const b = getAnchor(edge.to, 'top');
-          if (!a || !b) return;
-          const liftY = Math.min(a.y, b.y) - 26 - (idx % 2) * 14;
-          const d = `M ${a.x} ${a.y} C ${a.x} ${liftY}, ${b.x} ${liftY}, ${b.x} ${b.y - 4}`;
-          pathsHtml.push(`<path d="${d}" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrowAmber)" />`);
-          const lx = (a.x + b.x) / 2, ly = liftY + 6;
-          pathsHtml.push(`<rect x="${lx - 24}" y="${ly - 10}" width="48" height="16" rx="6" fill="#0f172a" stroke="#f59e0b" stroke-width="1" />`);
-          pathsHtml.push(`<text x="${lx}" y="${ly + 2}" text-anchor="middle" fill="#fde68a" font-size="9" font-family="JetBrains Mono">跳站 ${edge.count}</text>`);
-        } else {
-          const a = getAnchor(edge.from, 'right');
-          const b = getAnchor(edge.to, 'left');
-          if (!a || !b) return;
-          const cx = (a.x + b.x) / 2;
-          const d = `M ${a.x} ${a.y} C ${cx} ${a.y}, ${cx} ${b.y}, ${b.x - 3} ${b.y}`;
-          pathsHtml.push(`<path d="${d}" fill="none" stroke="#22d3ee" stroke-width="2.2" marker-end="url(#arrowCyan)" opacity="0.9" />`);
-
-          const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-          const labelText = edge.count > 0 ? `${edge.count}件` : `→`;
-          pathsHtml.push(`<rect x="${mx - 18}" y="${my - 9}" width="36" height="18" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1" />`);
-          pathsHtml.push(`<text x="${mx}" y="${my + 3}" text-anchor="middle" fill="#67e8f9" font-size="9" font-family="JetBrains Mono">${labelText}</text>`);
-        }
-      });
-
-      svg.innerHTML = defs + pathsHtml.join('');
-    }
-
+    // 滑桿範圍統一設為 1.0～60.0 秒，且背景自動同步時絕不重建 DOM
     function renderDynamicSimulatorSliders(forceRebuild = false) {
       const container = document.getElementById('dynamicSimulatorSliders');
       const currentKey = `${selectedCloudGroupId}|${selectedCloudRound}|${activeStations.join(',')}`;
@@ -1845,7 +1759,8 @@
       container.innerHTML = activeStations.map((st, idx) => {
         const pal = STATION_PALETTE[idx % STATION_PALETTE.length];
         const baseVal = stationStatsCache[st]?.mean || 10;
-        const minVal = 1.0, maxVal = 60.0;
+        const minVal = 1.0;
+        const maxVal = 60.0;
         const savedVal = simulatorValuesCache[st];
         const currentVal = (savedVal !== undefined)
           ? Math.min(Math.max(savedVal, minVal), maxVal)
@@ -1879,7 +1794,7 @@
     window.addEventListener('touchend', () => { isDraggingSimSlider = false; });
 
     // =========================================================================
-    // 9. MODULE 2 RENDERING
+    // 9. MODULE 2 RENDERING (EXACT MATCH TO TEACHER'S INFINITE BUFFER CHART)
     // =========================================================================
     function renderBatchSwitcher(batchKeys) {
       const container = document.getElementById('batchSwitcherContainer');
@@ -1953,6 +1868,7 @@
             </div>
             <div class="text-[11px] font-mono text-emerald-300 mt-1">Makespan: ${b.makespanSec.toFixed(2)}s</div>
           </div>
+
           <div class="glass-card rounded-2xl p-4 border border-rose-500/45">
             <div class="text-xs text-slate-400 mb-1">全線最高同時 WIP</div>
             <div class="flex items-baseline gap-1.5 my-1">
@@ -1961,6 +1877,7 @@
             </div>
             <div class="text-[11px] font-mono text-slate-400 mt-1">圖上紅點標記峰值瞬間</div>
           </div>
+
           <div class="glass-card rounded-2xl p-4 border border-amber-500/45">
             <div class="text-xs text-slate-400 mb-1">全線緩衝零水位累計時間</div>
             <div class="flex items-baseline gap-1.5 my-1">
@@ -1969,6 +1886,7 @@
             </div>
             <div class="text-[11px] font-mono text-slate-400 mt-1">平均每次零水位: ${b.avgStarvedSec.toFixed(1)} 秒</div>
           </div>
+
           <div class="glass-card rounded-2xl p-4 border border-cyan-500/45">
             <div class="text-xs text-slate-400 mb-1">終點站產出與系統節拍</div>
             <div class="flex items-baseline gap-1.5 my-1">
@@ -2002,8 +1920,11 @@
           return {
             label: `${b.flowKey} 全線合計 WIP (峰值 ${b.maxTotalBufWip} 件)`,
             data: b.steps.map(s => ({ x: s.elapsedSec, y: s.totalWip })),
-            borderColor: pal.border, backgroundColor: pal.bg, borderWidth: 2.5,
-            stepped: 'after', fill: true,
+            borderColor: pal.border,
+            backgroundColor: pal.bg,
+            borderWidth: 2.5,
+            stepped: 'after',
+            fill: true,
             pointRadius: (c) => (c.raw?.y === b.maxTotalBufWip && b.maxTotalBufWip > 0 ? 5.5 : 2.5),
             pointBackgroundColor: (c) => (c.raw?.y === b.maxTotalBufWip && b.maxTotalBufWip > 0 ? '#ef4444' : pal.border)
           };
@@ -2017,8 +1938,11 @@
             {
               label: `全線合計 WIP（平均 WIP: ${b.avgTotalWip.toFixed(2)} 件 ‧ 最高同時 WIP: ${b.maxTotalBufWip} 件）`,
               data: b.steps.map(s => ({ x: s.elapsedSec, y: s.totalWip, meta: s })),
-              borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.16)', borderWidth: 2.5,
-              stepped: 'after', fill: true,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.16)',
+              borderWidth: 2.5,
+              stepped: 'after',
+              fill: true,
               pointRadius: (c) => (c.raw?.y === b.maxTotalBufWip && b.maxTotalBufWip > 0 ? 6.5 : 3),
               pointBackgroundColor: (c) => (c.raw?.y === b.maxTotalBufWip && b.maxTotalBufWip > 0 ? '#ef4444' : '#10b981'),
               pointBorderColor: (c) => (c.raw?.y === b.maxTotalBufWip && b.maxTotalBufWip > 0 ? '#ffffff' : '#10b981'),
@@ -2026,59 +1950,96 @@
             },
             {
               label: `平均站間 WIP: ${b.avgTotalWip.toFixed(2)} 件`,
-              data: [{ x: 0, y: Number(b.avgTotalWip.toFixed(2)) }, { x: b.makespanSec, y: Number(b.avgTotalWip.toFixed(2)) }],
-              borderColor: '#f59e0b', borderWidth: 2, borderDash: [6, 6], fill: false, pointRadius: 0
+              data: [
+                { x: 0, y: Number(b.avgTotalWip.toFixed(2)) },
+                { x: b.makespanSec, y: Number(b.avgTotalWip.toFixed(2)) }
+              ],
+              borderColor: '#f59e0b',
+              borderWidth: 2,
+              borderDash: [6, 6],
+              fill: false,
+              pointRadius: 0
             }
           ];
         } else {
-          const bufKeys = b.stageBufferNames || Object.keys(b.bufAreas);
-          datasets = bufKeys.map((bufId, idx) => {
+          const bufKeys = Object.keys(b.bufAreas);
+          const listToPlot = bufKeys.length > 0 ? bufKeys : activeBuffers;
+          datasets = listToPlot.map((bufId, idx) => {
             const pal = STATION_PALETTE[(idx + 3) % STATION_PALETTE.length];
             return {
-              label: `${bufId} 緩衝區 (Stage Buffer ${idx + 1}, 件)`,
+              label: `${bufId} 緩衝區 (Buffer ${idx + 1}, 件)`,
               data: b.steps.map(s => ({ x: s.elapsedSec, y: s.bufSnapshot[bufId] ?? 0, meta: s })),
-              borderColor: pal.border, backgroundColor: pal.bg, borderWidth: 2.2,
-              stepped: 'after', fill: bufKeys.length <= 3, pointRadius: 3, pointBackgroundColor: pal.border
+              borderColor: pal.border,
+              backgroundColor: pal.bg,
+              borderWidth: 2.2,
+              stepped: 'after',
+              fill: listToPlot.length <= 3,
+              pointRadius: 3,
+              pointBackgroundColor: pal.border
             };
           });
         }
       }
 
       const innerBox = document.getElementById('wipChartInnerBox');
-      innerBox.style.width = maxMakespan > 500 ? `${Math.max(1100, Math.ceil(maxMakespan / 20) * 34)}px` : '100%';
+      if (maxMakespan > 500) {
+        const targetWidth = Math.max(1100, Math.ceil(maxMakespan / 20) * 34);
+        innerBox.style.width = `${targetWidth}px`;
+      } else {
+        innerBox.style.width = '100%';
+      }
 
       wipChartInstance = new Chart(ctx, {
         type: 'line',
         data: { datasets },
         options: {
-          responsive: true, maintainAspectRatio: false, animation: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
           interaction: { mode: 'nearest', axis: 'x', intersect: false },
           plugins: {
             legend: { labels: { color: '#cbd5e1', font: { family: 'Inter, Noto Sans TC', size: 11 } } },
             tooltip: {
-              backgroundColor: 'rgba(15, 23, 42, 0.96)', titleColor: '#f8fafc', bodyColor: '#e2e8f0',
-              borderColor: '#334155', borderWidth: 1,
+              backgroundColor: 'rgba(15, 23, 42, 0.96)',
+              titleColor: '#f8fafc',
+              bodyColor: '#e2e8f0',
+              borderColor: '#334155',
+              borderWidth: 1,
               callbacks: {
                 title: (items) => `累計時間：+${Number(items[0].parsed.x).toFixed(3)} 秒`,
                 afterBody: (items) => {
                   const raw = items[0].raw;
-                  return raw && raw.meta ? [
-                    `事件時鐘：${raw.meta.clock}`, `觸發事件：${raw.meta.eventType} (${raw.meta.bufferId})`,
-                    `全線合計 WIP：${raw.meta.totalWip} 件`, `區間持續：${raw.meta.dtSec}s`
-                  ] : '';
+                  if (raw && raw.meta) {
+                    return [
+                      `事件時鐘：${raw.meta.clock}`,
+                      `觸發事件：${raw.meta.eventType} (${raw.meta.bufferId})`,
+                      `全線合計 WIP：${raw.meta.totalWip} 件`,
+                      `區間持續：${raw.meta.dtSec}s`
+                    ];
+                  }
+                  return '';
                 }
               }
             }
           },
           scales: {
             x: {
-              type: 'linear', min: 0,
+              type: 'linear',
+              min: 0,
               title: { display: true, text: '開工經過秒數 Elapsed Time (sec, 每格 20s)', color: '#94a3b8', font: { size: 11 } },
-              ticks: { stepSize: 20, autoSkip: false, maxRotation: 45, color: '#94a3b8', font: { family: 'JetBrains Mono', size: 10 }, callback: (v) => `+${v}s` },
+              ticks: {
+                stepSize: 20,
+                autoSkip: false,
+                maxRotation: 45,
+                color: '#94a3b8',
+                font: { family: 'JetBrains Mono', size: 10 },
+                callback: (val) => `+${val}s`
+              },
               grid: { color: 'rgba(51, 65, 85, 0.35)' }
             },
             y: {
-              min: 0, suggestedMax: 6,
+              min: 0,
+              suggestedMax: 6,
               title: { display: true, text: '在製品數量 (WIP 件數)', color: '#94a3b8', font: { size: 11 } },
               ticks: { stepSize: 1, color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 }, callback: (v) => `${v} 件` },
               grid: { color: 'rgba(51, 65, 85, 0.35)' }
@@ -2100,13 +2061,19 @@
       document.getElementById('stationWipChartTitle').textContent = `${batch.flowKey} 全工作站當下加工 WIP 加總時序圖（${activeStations.length} 站加總）`;
       document.getElementById('stationTotalWipLabel').textContent = `① 所有工作站當下加工 WIP 加總（Total Active Station WIP = ${stationSumFormula}）`;
       document.getElementById('individualStationsCountTag').textContent = `${selectedCloudGroupId} 共 ${activeStations.length} 個工作站 (${activeStations[0]}~${activeStations[activeStations.length - 1]})`;
+
       document.getElementById('stationWipSummaryBadges').innerHTML = `
         <span class="px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-300 border border-purple-500/35">站內平均加工 WIP: ${sw.avgTotal} 件</span>
         <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">站內同時加工峰值: ${sw.maxTotal} 件</span>
       `;
 
       const totalInnerBox = document.getElementById('stationTotalWipInnerBox');
-      totalInnerBox.style.width = batch.makespanSec > 500 ? `${Math.max(1100, Math.ceil(batch.makespanSec / 20) * 34)}px` : '100%';
+      if (batch.makespanSec > 500) {
+        const targetWidth = Math.max(1100, Math.ceil(batch.makespanSec / 20) * 34);
+        totalInnerBox.style.width = `${targetWidth}px`;
+      } else {
+        totalInnerBox.style.width = '100%';
+      }
 
       const totalCtx = document.getElementById('stationTotalWipChart').getContext('2d');
       if (stationTotalWipChartInstance) stationTotalWipChartInstance.destroy();
@@ -2117,32 +2084,54 @@
           datasets: [{
             label: `全工作站加總加工 WIP (${stationSumFormula})`,
             data: sw.points.map(p => ({ x: p.elapsedSec, y: p.total, meta: p })),
-            borderColor: '#a855f7', backgroundColor: 'rgba(168, 85, 247, 0.18)', borderWidth: 2.5,
-            stepped: 'after', fill: true, pointRadius: 2.5, pointBackgroundColor: '#a855f7'
+            borderColor: '#a855f7',
+            backgroundColor: 'rgba(168, 85, 247, 0.18)',
+            borderWidth: 2.5,
+            stepped: 'after',
+            fill: true,
+            pointRadius: 2.5,
+            pointBackgroundColor: '#a855f7'
           }]
         },
         options: {
-          responsive: true, maintainAspectRatio: false, animation: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
           interaction: { mode: 'nearest', axis: 'x', intersect: false },
           plugins: {
             legend: { labels: { color: '#e2e8f0', font: { family: 'Inter, Noto Sans TC', size: 11 } } },
             tooltip: {
-              backgroundColor: 'rgba(15, 23, 42, 0.96)', borderColor: '#475569', borderWidth: 1,
+              backgroundColor: 'rgba(15, 23, 42, 0.96)',
+              borderColor: '#475569',
+              borderWidth: 1,
               callbacks: {
                 title: (items) => `時間：${Number(items[0].parsed.x).toFixed(3)} 秒`,
-                afterBody: (items) => items[0].raw?.meta ? [activeStations.map(st => `${st}:${items[0].raw.meta[st] ?? 0}`).join(' | ')] : ''
+                afterBody: (items) => {
+                  const m = items[0].raw?.meta;
+                  if (!m) return '';
+                  return [activeStations.map(st => `${st}:${m[st] ?? 0}`).join(' | ')];
+                }
               }
             }
           },
           scales: {
             x: {
-              type: 'linear', min: 0,
+              type: 'linear',
+              min: 0,
               title: { display: true, text: '累計秒數 Time (sec, 每格 20s)', color: '#94a3b8', font: { size: 11 } },
-              ticks: { stepSize: 20, autoSkip: false, maxRotation: 45, color: '#94a3b8', font: { family: 'JetBrains Mono', size: 10 }, callback: (v) => `${v}s` },
+              ticks: {
+                stepSize: 20,
+                autoSkip: false,
+                maxRotation: 45,
+                color: '#94a3b8',
+                font: { family: 'JetBrains Mono', size: 10 },
+                callback: (val) => `${val}s`
+              },
               grid: { color: 'rgba(51, 65, 85, 0.35)' }
             },
             y: {
-              min: 0, suggestedMax: Math.max(3, sw.maxTotal + 1),
+              min: 0,
+              suggestedMax: Math.max(3, sw.maxTotal + 1),
               title: { display: true, text: '加總 WIP 數量 (件)', color: '#94a3b8', font: { size: 11 } },
               ticks: { stepSize: 1, color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 } },
               grid: { color: 'rgba(51, 65, 85, 0.35)' }
@@ -2158,13 +2147,16 @@
       gridContainer.innerHTML = activeStations.map((st, idx) => {
         const pal = STATION_PALETTE[idx % STATION_PALETTE.length];
         const avgSt = sw.avgByStation[st] ?? 0;
+        const utilPct = (avgSt * 100).toFixed(1);
         return `
           <div class="p-3.5 rounded-xl bg-slate-900/85 border ${pal.cardBorder}">
             <div class="flex items-center justify-between mb-2">
               <span class="text-xs font-bold ${pal.text} font-mono">${st} 工作站 WIP</span>
-              <span class="text-[10px] font-mono text-slate-400">平均 ${avgSt} 件 (${(avgSt * 100).toFixed(1)}%)</span>
+              <span class="text-[10px] font-mono text-slate-400">平均 ${avgSt} 件 (${utilPct}%)</span>
             </div>
-            <div class="relative h-44 w-full"><canvas id="stationChart_${st}"></canvas></div>
+            <div class="relative h-44 w-full">
+              <canvas id="stationChart_${st}"></canvas>
+            </div>
           </div>
         `;
       }).join('');
@@ -2173,24 +2165,51 @@
         const pal = STATION_PALETTE[idx % STATION_PALETTE.length];
         const canvasEl = document.getElementById(`stationChart_${st}`);
         if (!canvasEl) return;
-        individualStationChartInstances[st] = new Chart(canvasEl.getContext('2d'), {
+        const ctx = canvasEl.getContext('2d');
+        individualStationChartInstances[st] = new Chart(ctx, {
           type: 'line',
           data: {
             datasets: [{
-              label: `${st} WIP`, data: sw.points.map(p => ({ x: p.elapsedSec, y: p[st] ?? 0 })),
-              borderColor: pal.border, backgroundColor: pal.bg, borderWidth: 2, stepped: 'after', fill: true, pointRadius: 0
+              label: `${st} WIP`,
+              data: sw.points.map(p => ({ x: p.elapsedSec, y: p[st] ?? 0 })),
+              borderColor: pal.border,
+              backgroundColor: pal.bg,
+              borderWidth: 2,
+              stepped: 'after',
+              fill: true,
+              pointRadius: 0
             }]
           },
           options: {
-            responsive: true, maintainAspectRatio: false, animation: false,
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
             interaction: { mode: 'nearest', axis: 'x', intersect: false },
             plugins: {
               legend: { display: false },
-              tooltip: { backgroundColor: 'rgba(15, 23, 42, 0.96)', callbacks: { title: (i) => `時間：${Number(i[0].parsed.x).toFixed(2)}s`, label: (i) => `${st} WIP：${i.parsed.y} 件` } }
+              tooltip: {
+                backgroundColor: 'rgba(15, 23, 42, 0.96)',
+                callbacks: {
+                  title: (items) => `時間：${Number(items[0].parsed.x).toFixed(2)}s`,
+                  label: (item) => `${st} WIP：${item.parsed.y} 件`
+                }
+              }
             },
             scales: {
-              x: { type: 'linear', min: 0, title: { display: true, text: '時間 (s)', color: '#64748b', font: { size: 10 } }, ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 7 }, grid: { color: 'rgba(51, 65, 85, 0.25)' } },
-              y: { min: 0, suggestedMax: 2, title: { display: true, text: 'WIP 數量', color: '#64748b', font: { size: 10 } }, ticks: { stepSize: 1, color: '#94a3b8', font: { family: 'JetBrains Mono', size: 10 } }, grid: { color: 'rgba(51, 65, 85, 0.25)' } }
+              x: {
+                type: 'linear',
+                min: 0,
+                title: { display: true, text: '時間 (s)', color: '#64748b', font: { size: 10 } },
+                ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 7 },
+                grid: { color: 'rgba(51, 65, 85, 0.25)' }
+              },
+              y: {
+                min: 0,
+                suggestedMax: 2,
+                title: { display: true, text: 'WIP 數量', color: '#64748b', font: { size: 10 } },
+                ticks: { stepSize: 1, color: '#94a3b8', font: { family: 'JetBrains Mono', size: 10 } },
+                grid: { color: 'rgba(51, 65, 85, 0.25)' }
+              }
             }
           }
         });
@@ -2202,6 +2221,7 @@
       const rows = currentWipBatchMode === 'ALL'
         ? keys.flatMap(k => computedBatchAnalytics[k].steps)
         : (computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[keys[0]]).steps;
+
       document.getElementById('wipCalcTableBody').innerHTML = rows.map(r => `
         <tr class="hover:bg-slate-800/40">
           <td class="py-2 px-3 font-bold text-cyan-300">${r.flowKey}</td>
@@ -2218,7 +2238,7 @@
     }
 
     // =========================================================================
-    // 10. MODULE 3 & 4 & 5 RENDERING
+    // 10. MODULE 3 & 4 & 5 RENDERING (N-STATION DYNAMIC)
     // =========================================================================
     function renderKpiSection(bottleneckId, fastestId) {
       const totalN = activeStations.reduce((sum, st) => sum + (stationStatsCache[st]?.count || 0), 0);
@@ -2227,9 +2247,13 @@
       const rows = activeStations.map(id => {
         const stats = stationStatsCache[id] || { count: 0, mean: 0, median: 0, min: 0, max: 0, sd: 0, cv: 0 };
         let badge = '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-sans text-[11px] font-semibold">中間平衡站</span>';
-        if (stats.count === 0) badge = '<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-sans text-[11px]">尚無完工樣本</span>';
-        else if (id === bottleneckId) badge = '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-sans text-[11px] font-semibold">主要瓶頸站</span>';
-        else if (id === fastestId) badge = '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-sans text-[11px] font-semibold">節拍最快站</span>';
+        if (stats.count === 0) {
+          badge = '<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-sans text-[11px]">尚無完工樣本</span>';
+        } else if (id === bottleneckId) {
+          badge = '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-sans text-[11px] font-semibold">主要瓶頸站</span>';
+        } else if (id === fastestId) {
+          badge = '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-sans text-[11px] font-semibold">節拍最快站</span>';
+        }
         return { id, stats, badge };
       });
 
@@ -2247,6 +2271,7 @@
 
       const ctx = document.getElementById('stationKpiChart').getContext('2d');
       if (kpiChartInstance) kpiChartInstance.destroy();
+
       kpiChartInstance = new Chart(ctx, {
         type: 'bar',
         data: {
@@ -2259,7 +2284,9 @@
           ]
         },
         options: {
-          responsive: true, maintainAspectRatio: false, animation: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
           plugins: { legend: { labels: { color: '#cbd5e1', font: { family: 'Inter, Noto Sans TC', size: 11 } } } },
           scales: {
             x: { ticks: { color: '#cbd5e1', font: { size: 11 } }, grid: { display: false } },
@@ -2270,37 +2297,59 @@
     }
 
     function renderProductWaitingTable() {
-      const events = [...(activeGroup.ta1_events || [])].sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
+      const events = [...(activeGroup.ta1_events || [])].sort(
+        (a, b) => new Date(a.start_time) - new Date(b.start_time)
+      );
       const productIds = [];
-      events.forEach(e => { if (!productIds.includes(e.product_id)) productIds.push(e.product_id); });
+      events.forEach(e => {
+        if (!productIds.includes(e.product_id)) productIds.push(e.product_id);
+      });
       productIds.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
       document.getElementById('productCountBadge').textContent = `${productIds.length} 件追蹤`;
-      const exitStations = currentTopoGraph ? currentTopoGraph.exitStations : [activeStations[activeStations.length - 1]];
+      const firstSt = activeStations[0];
+      const finalSt = activeStations[activeStations.length - 1];
 
-      document.getElementById('productFlowTableBody').innerHTML = productIds.map(pid => {
+      const tbody = document.getElementById('productFlowTableBody');
+      tbody.innerHTML = productIds.map(pid => {
         const pEvents = events.filter(e => e.product_id === pid);
-        const pathTaken = pEvents.map(e => normalizeStationId(e.station_id)).join('→');
-        let totalWait = 0, hasNegWait = false;
+        const byStation = {};
+        pEvents.forEach(e => { byStation[normalizeStationId(e.station_id)] = e; });
+
+        const pathTaken = [...pEvents]
+          .sort((a, b) => new Date(a.start_time) - new Date(b.start_time))
+          .map(e => normalizeStationId(e.station_id))
+          .join('→');
+
+        let totalWait = 0;
+        let hasNegWait = false;
         const segmentWaits = [];
 
-        for (let i = 0; i < pEvents.length - 1; i++) {
-          const cur = pEvents[i];
-          const nxt = pEvents[i + 1];
-          const w = (new Date(nxt.start_time).getTime() - new Date(cur.finish_time).getTime()) / 1000;
-          totalWait += w;
-          if (w < 0) hasNegWait = true;
-          segmentWaits.push(`${normalizeStationId(cur.station_id)}→${normalizeStationId(nxt.station_id)}:${w.toFixed(1)}s`);
+        for (let i = 0; i < activeStations.length - 1; i++) {
+          const curSt = activeStations[i];
+          const nxtSt = activeStations[i + 1];
+          if (byStation[curSt] && byStation[nxtSt]) {
+            const w = (new Date(byStation[nxtSt].start_time).getTime() - new Date(byStation[curSt].finish_time).getTime()) / 1000;
+            totalWait += w;
+            if (w < 0) hasNegWait = true;
+            segmentWaits.push(`B${i + 1}:${w.toFixed(1)}s`);
+          }
         }
 
         const totalWaitStr = segmentWaits.length > 0 ? `${totalWait.toFixed(2)}s` : '-';
         const waitClass = hasNegWait ? 'text-rose-400 font-bold' : (totalWait > 20 ? 'text-amber-300 font-bold' : 'text-cyan-300');
-        const visitedFinal = pEvents.some(e => exitStations.includes(normalizeStationId(e.station_id)));
 
-        let noteHtml = '<span class="text-emerald-300 font-sans">正常完成流轉</span>';
+        let noteHtml = '<span class="text-emerald-300 font-sans">正常完成全站</span>';
         let rowBg = 'hover:bg-slate-800/40';
-        if (hasNegWait) { noteHtml = '<span class="text-rose-300 font-sans font-semibold">⚠ 平行重疊／負等待</span>'; rowBg = 'bg-rose-950/15 hover:bg-rose-950/25'; }
-        else if (!visitedFinal) { noteHtml = `<span class="text-amber-300 font-sans font-semibold">⚠ 未達終點 ${exitStations.join('/')} 滯留件</span>`; rowBg = 'bg-amber-950/15 hover:bg-amber-950/25'; }
+        if (hasNegWait) {
+          noteHtml = '<span class="text-rose-300 font-sans font-semibold">⚠ 逆序刷碼致負等待</span>';
+          rowBg = 'bg-rose-950/15 hover:bg-rose-950/25';
+        } else if (!byStation[firstSt] && byStation[finalSt]) {
+          noteHtml = '<span class="text-indigo-300 font-sans">期初中段投料在製品</span>';
+        } else if (!byStation[finalSt]) {
+          noteHtml = `<span class="text-amber-300 font-sans font-semibold">⚠ 未達終點 ${finalSt} 滯留件</span>`;
+          rowBg = 'bg-amber-950/15 hover:bg-amber-950/25';
+        }
 
         return `
           <tr class="${rowBg}">
@@ -2320,9 +2369,11 @@
       const g22t4 = G22_BENCHMARKS['G22-T4'];
 
       document.getElementById('benchmarkHeaderBadge').textContent = `${activeGroup.group_id} (${activeStations.length}站) vs. G22 基準`;
+
       const means = activeStations.map(st => stationStatsCache[st]?.mean || 0);
+      const sumMeans = means.reduce((a, b) => a + b, 0);
       const maxMean = Math.max(...means, 0);
-      const groupBalance = maxMean > 0 ? ((means.reduce((a, b) => a + b, 0) / (activeStations.length * maxMean)) * 100).toFixed(1) : '0.0';
+      const groupBalance = maxMean > 0 ? ((sumMeans / (activeStations.length * maxMean)) * 100).toFixed(1) : '0.0';
 
       document.getElementById('benchmarkTableHead').innerHTML = `
         <tr class="bg-slate-900 text-slate-400 border-b border-slate-800">
@@ -2354,10 +2405,18 @@
       `).join('');
 
       if (keys.length > 0) {
-        const bestBatch = keys.map(k => computedBatchAnalytics[k]).filter(b => b.outputUnits > 0).sort((a, b) => a.systemCt - b.systemCt)[0];
-        document.getElementById('littlesLawConclusionBox').innerHTML = bestBatch
-          ? `<span class="font-bold text-cyan-300">Little's Law 診斷結論：</span>${activeGroup.group_id}（${activeStations.length}站）最佳場次 <span class="font-mono text-white font-bold">${bestBatch.flowKey}</span> 系統週期時間 <span class="font-mono text-emerald-300 font-bold">${bestBatch.systemCt.toFixed(2)}s/組</span>（λ = ${bestBatch.lambda.toFixed(4)} 組/s），平均站間 WIP <span class="font-mono text-cyan-300 font-bold">${bestBatch.avgTotalWip.toFixed(2)} 件</span>（峰值 ${bestBatch.maxTotalBufWip} 件），推算停留時間 <span class="font-mono text-amber-300">W = L/λ = ${bestBatch.littlesW.toFixed(2)}s</span>。`
-          : `<span class="text-slate-400">目前篩選場次尚無終點站 (${activeStations[activeStations.length - 1]}) 產出組數紀錄。</span>`;
+        const bestBatch = keys
+          .map(k => computedBatchAnalytics[k])
+          .filter(b => b.outputUnits > 0)
+          .sort((a, b) => a.systemCt - b.systemCt)[0];
+        if (bestBatch) {
+          document.getElementById('littlesLawConclusionBox').innerHTML = `
+            <span class="font-bold text-cyan-300">Little's Law 診斷結論：</span>
+            ${activeGroup.group_id}（${activeStations.length}站配置）最佳場次 <span class="font-mono text-white font-bold">${bestBatch.flowKey}</span> 系統週期時間為 <span class="font-mono text-emerald-300 font-bold">${bestBatch.systemCt.toFixed(2)}s/組</span>（產出率 <span class="font-mono">λ = ${bestBatch.lambda.toFixed(4)} 組/s</span>），站間緩衝時間加權平均 WIP 為 <span class="font-mono text-cyan-300 font-bold">${bestBatch.avgTotalWip.toFixed(2)} 件</span>（全線最高同時 WIP ${bestBatch.maxTotalBufWip} 件），推算緩衝區平均停留時間 <span class="font-mono text-amber-300">W = L/λ = ${bestBatch.littlesW.toFixed(2)}s</span>。
+          `;
+        } else {
+          document.getElementById('littlesLawConclusionBox').innerHTML = `<span class="text-slate-400">目前篩選場次尚無終點站 (${activeStations[activeStations.length - 1]}) 產出組數紀錄。</span>`;
+        }
       } else {
         document.getElementById('littlesLawConclusionBox').innerHTML = `<span class="text-slate-400">目前篩選條件無對應生產批次。</span>`;
       }
@@ -2373,7 +2432,8 @@
       });
 
       activeStations.forEach((st, idx) => {
-        const base = baseMeans[idx], cur = newValues[idx];
+        const base = baseMeans[idx];
+        const cur = newValues[idx];
         const ctEl = document.getElementById(`simNewCt_${st}`);
         const pctEl = document.getElementById(`simPct_${st}`);
         if (ctEl) ctEl.textContent = `${cur.toFixed(2)}s`;
@@ -2382,23 +2442,28 @@
 
       const n = activeStations.length;
       const baseMax = Math.max(...baseMeans, 0.01);
-      const baseBalance = (baseMeans.reduce((a, b) => a + b, 0) / (n * baseMax)) * 100;
+      const baseSum = baseMeans.reduce((a, b) => a + b, 0);
+      const baseBalance = (baseSum / (n * baseMax)) * 100;
       const baseUph = 3600 / baseMax;
 
       let bnIdx = 0;
       newValues.forEach((v, i) => { if (v > newValues[bnIdx]) bnIdx = i; });
       const bnCt = Math.max(newValues[bnIdx], 0.01);
-      const simBalance = (newValues.reduce((a, b) => a + b, 0) / (n * bnCt)) * 100;
+      const bnName = activeStations[bnIdx];
+
+      const simSum = newValues.reduce((a, b) => a + b, 0);
+      const simBalance = (simSum / (n * bnCt)) * 100;
       const simUph = 3600 / bnCt;
       const uphGainPct = baseUph > 0 ? ((simUph - baseUph) / baseUph) * 100 : 0;
+      const batchSavedSec = Math.max(0, (baseMax - bnCt) * 10);
 
       document.getElementById('simBottleneckCt').textContent = `${bnCt.toFixed(2)}s`;
-      document.getElementById('simNewBottleneckTag').textContent = `(${activeStations[bnIdx]})`;
+      document.getElementById('simNewBottleneckTag').textContent = `(${bnName})`;
       document.getElementById('simBalanceEff').textContent = `${simBalance.toFixed(1)}%`;
       document.getElementById('simBalanceDelta').textContent = `(基準 ${baseBalance.toFixed(1)}%)`;
       document.getElementById('simThroughput').textContent = `${simUph.toFixed(1)} UPH`;
       document.getElementById('simThroughputGain').textContent = `${uphGainPct >= 0 ? '+' : ''}${uphGainPct.toFixed(1)}%`;
-      document.getElementById('simBatchSavedSec').textContent = `${Math.max(0, (baseMax - bnCt) * 10).toFixed(2)}s`;
+      document.getElementById('simBatchSavedSec').textContent = `${batchSavedSec.toFixed(2)}s`;
     }
 
     function resetSimulator() {
@@ -2409,24 +2474,25 @@
       showToast(`已重設為 ${activeGroup.group_id} 產線基準工時參數`, 'info');
     }
 
-    function renderDiagnosticsModule(anomalies, bottleneckId, fastestId, topoGraph) {
+    function renderDiagnosticsModule(anomalies, bottleneckId, fastestId) {
       const container = document.getElementById('diagnosticsCardsContainer');
       const cards = [];
-      const finalSt = topoGraph.exitStations.join(' / ');
+      const routeStr = activeStations.join(' → ');
+      const finalSt = activeStations[activeStations.length - 1];
 
       if (anomalies.reverseProducts.length > 0) {
         cards.push(`
-          <div class="glass-card rounded-2xl p-5 border-l-4 border-l-purple-500">
+          <div class="glass-card rounded-2xl p-5 border-l-4 border-l-rose-500">
             <div class="flex items-start justify-between gap-2 mb-2">
               <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-purple-500/25 text-purple-300 border border-purple-500/40">注意｜NON-LINEAR</span>
-                <h3 class="text-sm font-bold text-white">偵測到回流／逆序路徑（Rework / Routing Deviation）</h3>
+                <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-rose-500/25 text-rose-300 border border-rose-500/40">嚴重｜CRITICAL</span>
+                <h3 class="text-sm font-bold text-white">製程逆序刷碼異常（Routing Sequence Violation）</h3>
               </div>
-              <span class="text-xs font-mono text-purple-300">${anomalies.reverseProducts.join(', ')}</span>
+              <span class="text-xs font-mono text-rose-400">${anomalies.reverseProducts.join(', ')}</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>證據數據：</strong>產品 <span class="font-mono text-purple-300">${anomalies.reverseProducts.join('、')}</span> 在拓撲中形成回流虛線（由下游階段返回上游階段），可能為現場重工或補刷。<br>
-              <strong class="text-cyan-300">建議：</strong>可透過上方非線性拓撲圖的紫色虛線直接檢視回流頻次。
+              <strong>證據數據：</strong>產品 <span class="font-mono text-rose-300">${anomalies.reverseProducts.join('、')}</span> 在下游工站提前刷碼開工後才於上游補刷，違反 <span class="font-mono">${routeStr}</span> 工藝路線。<br>
+              <strong class="text-cyan-300">改善對策：</strong>在掃碼端啟用「上游工站完工齊套檢核鎖定」，未取得上游完工狀態前禁止下游開工掃描。
             </p>
           </div>
         `);
@@ -2436,13 +2502,13 @@
             <div class="flex items-start justify-between gap-2 mb-2">
               <div class="flex items-center gap-2">
                 <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-emerald-500/25 text-emerald-300 border border-emerald-500/40">良好｜HEALTHY</span>
-                <h3 class="text-sm font-bold text-white">拓撲型態：${topoGraph.typeLabel}</h3>
+                <h3 class="text-sm font-bold text-white">工藝路線零逆序＆單件流節拍同步（${activeStations.length}站配置）</h3>
               </div>
-              <span class="text-xs font-mono text-emerald-400">回流事件 = 0 筆</span>
+              <span class="text-xs font-mono text-emerald-400">逆序事件 = 0 筆</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>證據數據：</strong><span class="font-mono text-white">${activeGroup.group_id}</span> 所有追蹤件皆依階段順序流轉，共偵測到 <span class="font-mono text-cyan-300">${topoGraph.uniquePaths.length}</span> 種路由組合。<br>
-              <strong class="text-cyan-300">持續精進：</strong>維持標準作業節拍，關注瓶頸站 <span class="font-mono">${bottleneckId}</span> 的工時波動。
+              <strong>證據數據：</strong><span class="font-mono text-white">${activeGroup.group_id}</span> 所有追蹤件均嚴格遵循 <span class="font-mono text-cyan-300">${routeStr}</span> 順序流轉；目前瓶頸站為 <span class="font-mono">${bottleneckId}</span>（${(stationStatsCache[bottleneckId]?.mean || 0).toFixed(2)}s）。<br>
+              <strong class="text-cyan-300">持續精進：</strong>維持標準作業節拍，進一步消除站間微小等待延遲。
             </p>
           </div>
         `);
@@ -2459,8 +2525,8 @@
               <span class="text-xs font-mono text-amber-400">未閉環 ${anomalies.unclosedProducts.length} 件</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>證據數據：</strong>偵測到 <span class="font-mono text-amber-300">${anomalies.unclosedProducts.join(', ')}</span> 尚未完成終點站 <span class="font-mono">${finalSt}</span> 批次即已結案。<br>
-              <strong class="text-cyan-300">改善對策：</strong>設定生產批次結案防呆規則（Batch Close Gate），站間 Buffer WIP &gt; 0 時發出清線提醒。
+              <strong>證據數據：</strong>偵測到 <span class="font-mono text-amber-300">${anomalies.unclosedProducts.join(', ')}</span> 尚未完成終點站 <span class="font-mono">${finalSt}</span> 批次即已結案，導致站間緩衝區殘留未消化半成品。<br>
+              <strong class="text-cyan-300">改善對策：</strong>設定生產批次結案防呆規則（Batch Close Gate），系統偵測站間 Buffer WIP &gt; 0 時發出清線提醒。
             </p>
           </div>
         `);
@@ -2470,13 +2536,13 @@
             <div class="flex items-start justify-between gap-2 mb-2">
               <div class="flex items-center gap-2">
                 <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-emerald-500/25 text-emerald-300 border border-emerald-500/40">良好｜CLEARED</span>
-                <h3 class="text-sm font-bold text-white">全批次生產閉環與清線完整（Line Clearance）</h3>
+                <h3 class="text-sm font-bold text-white">全批次生產閉環與清線完整（100% Line Clearance）</h3>
               </div>
-              <span class="text-xs font-mono text-emerald-400">未閉環 = 0 件</span>
+              <span class="text-xs font-mono text-emerald-400">結案殘留 WIP = 0</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>證據數據：</strong>所有投料產品均已完成終點站 <span class="font-mono text-emerald-300">${finalSt}</span> 作業並順利出站。<br>
-              <strong class="text-cyan-300">持續精進：</strong>可將清線檢核機制納為標準換線（SMED）檢查點。
+              <strong>證據數據：</strong>所有投料產品均已完成 <span class="font-mono text-emerald-300">${routeStr}</span> 全站作業並順利出站，各批次結案時緩衝區水位均完整歸零。<br>
+              <strong class="text-cyan-300">持續精進：</strong>可將此清線檢核機制納為標準換線（SMED）檢查點。
             </p>
           </div>
         `);
@@ -2496,7 +2562,7 @@
           </div>
           <p class="text-xs text-slate-300 leading-relaxed">
             <strong>證據數據：</strong>目前主要瓶頸站為 <span class="font-mono text-rose-300">${bottleneckId}</span>（平均 CT <span class="font-mono text-white">${bnStats.mean.toFixed(2)}s</span>），全線最大變異係數 CV% 為 <span class="font-mono text-white">${maxCv.toFixed(1)}%</span>。<br>
-            <strong class="text-cyan-300">改善對策：</strong>透過標準作業指導書（SOP）減少離散度，並利用「What-If 瓶頸改善模擬器」評估效益。
+            <strong class="text-cyan-300">改善對策：</strong>透過標準作業指導書（SOP）減少個別組件組裝時間離散度，並利用「What-If 瓶頸改善模擬器」評估效益。
           </p>
         </div>
       `);
@@ -2511,8 +2577,8 @@
             <span class="text-xs font-mono text-cyan-400">WIP=9999 (${anomalies.wip9999Count}筆)</span>
           </div>
           <p class="text-xs text-slate-300 leading-relaxed">
-            <strong>證據數據：</strong><span class="font-mono">ta1_events</span> 首站 <span class="font-mono">wip_before_start</span> 填入 <span class="font-mono text-rose-300">9999</span> 佔位碼共 <span class="font-mono text-white">${anomalies.wip9999Count}</span> 筆；無限 Buffer 時間軸已同步對齊階段拓撲配置。<br>
-            <strong class="text-cyan-300">改善對策：</strong>將起點站初始 WIP 規範為 <span class="font-mono">NULL</span> 避免統計污染。
+            <strong>證據數據：</strong><span class="font-mono">ta1_events</span> 首站 <span class="font-mono">wip_before_start</span> 填入 <span class="font-mono text-rose-300">9999</span> 佔位碼共 <span class="font-mono text-white">${anomalies.wip9999Count}</span> 筆；看板已啟用「由歷史 Event 重建無限 Buffer 時間軸」，確保不同站數組別（3站或7站）皆精準對齊。<br>
+            <strong class="text-cyan-300">改善對策：</strong>將起點站初始 WIP 規範為 <span class="font-mono">NULL</span> 避免統計污染，並確保資料庫寫入 Trigger 具冪等性（Idempotency）。
           </p>
         </div>
       `);
@@ -2521,7 +2587,9 @@
     }
 
     function renderEventsTable() {
-      const events = [...(activeGroup.ta1_events || [])].sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
+      const events = [...(activeGroup.ta1_events || [])].sort(
+        (a, b) => new Date(a.start_time) - new Date(b.start_time)
+      );
       const batchFilter = document.getElementById('eventBatchFilter').value;
       const stationFilter = document.getElementById('eventStationFilter').value;
 
@@ -2534,16 +2602,19 @@
       document.getElementById('eventCountLabel').textContent = filtered.length;
       const maxDur = Math.max(...events.map(e => Number(e.duration_sec)), 20);
 
-      document.getElementById('eventsTableBody').innerHTML = filtered.map((ev, idx) => {
+      const tbody = document.getElementById('eventsTableBody');
+      tbody.innerHTML = filtered.map((ev, idx) => {
         const stUpper = normalizeStationId(ev.station_id);
         const stIdx = activeStations.indexOf(stUpper);
         const pal = STATION_PALETTE[(stIdx >= 0 ? stIdx : 0) % STATION_PALETTE.length];
+
         const isReverse = reverseEventIdsGlobal.has(ev.id);
         const isWip9999 = ev.wip_before_start === 9999;
         const isUnclosed = unclosedProductIdsGlobal.has(ev.product_id);
         const prefix = getProductBatchPrefix(ev.product_id);
         const batchLabel = `${selectedCloudGroupId}-${prefix.replace('TEST', 'T')}`;
         const durPct = Math.min(100, Math.round((Number(ev.duration_sec) / maxDur) * 100));
+
         const barColor = Number(ev.duration_sec) >= 20 ? 'bg-rose-500' : (Number(ev.duration_sec) >= 13 ? 'bg-amber-400' : 'bg-cyan-400');
 
         let rowHighlight = 'hover:bg-slate-800/40';
@@ -2551,7 +2622,7 @@
         else if (isUnclosed) rowHighlight = 'bg-amber-950/20 hover:bg-amber-950/30';
 
         let tagsHtml = `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px]">${ev.status}</span>`;
-        if (isReverse) tagsHtml += ` <span class="px-1.5 py-0.5 rounded bg-purple-500/25 text-purple-200 border border-purple-500/50 text-[10px] font-sans font-semibold">⚠ 回流／逆序</span>`;
+        if (isReverse) tagsHtml += ` <span class="px-1.5 py-0.5 rounded bg-purple-500/25 text-purple-200 border border-purple-500/50 text-[10px] font-sans font-semibold">⚠ 逆序作業</span>`;
         if (isUnclosed) tagsHtml += ` <span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-500/50 text-[10px] font-sans font-semibold">⚠ 未閉環滯留件</span>`;
         if (isWip9999) tagsHtml += ` <span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/35 text-[10px] font-sans">起點佔位碼 WIP=9999</span>`;
 
@@ -2612,16 +2683,20 @@
 
     function applyPastedJson() {
       const raw = document.getElementById('jsonTextarea').value.trim();
-      if (!raw) { showToast('請先選擇檔案或貼上 JSON 內容', 'error'); return; }
+      if (!raw) {
+        showToast('請先選擇檔案或貼上 JSON 內容', 'error');
+        return;
+      }
       try {
         const parsed = JSON.parse(raw);
         if (!parsed.groups && Array.isArray(parsed.ta1_events)) {
           const gid = parsed.metadata?.group_id || parsed.ta1_events[0]?.group_id || 'GROUP';
           currentDb = {
-            relay_schema_version: parsed.metadata?.relay_schema_version || '3.9',
+            relay_schema_version: parsed.metadata?.relay_schema_version || '3.6',
             groups: {
               [gid]: {
-                group_id: gid, base_group_id: gid,
+                group_id: gid,
+                base_group_id: gid,
                 timezone: parsed.metadata?.timezone || 'Asia/Taipei (UTC+8)',
                 exported_at: parsed.metadata?.exported_at || new Date().toISOString(),
                 ...parsed
@@ -2633,6 +2708,7 @@
         } else {
           throw new Error('無法識別的 JSON 格式（缺少 groups 或 ta1_events 陣列）');
         }
+
         cloudSnapshot = null;
         currentWipBatchMode = '';
         simulatorValuesCache = {};
@@ -2680,14 +2756,6 @@
     window.addEventListener('DOMContentLoaded', async () => {
       await syncFromSupabase();
       startAutoSync();
-    });
-
-    window.addEventListener('resize', () => {
-      if (activeGroup && activeStations.length && currentTopoGraph) {
-        const batchKeys = Object.keys(computedBatchAnalytics);
-        const activeBatch = computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[batchKeys[0]];
-        drawTopologySvgEdges(currentTopoGraph, activeBatch ? activeBatch.endBufState : {});
-      }
     });
   </script>
 </body>
