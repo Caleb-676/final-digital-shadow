@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>產線雲端 Digital Shadow 與基準績效診斷看板 v3.7</title>
+  <title>產線雲端 Digital Shadow 與基準績效診斷看板 v3.8</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js -->
@@ -141,9 +141,9 @@
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                 Supabase 自動同步中 (3s)
               </span>
-              <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.7 Non-Linear Topology</span>
+              <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.8 Stage-Grouped Topology</span>
             </div>
-            <p id="dashboardSubtitle" class="text-xs text-slate-400 mt-0.5">即時串接 Supabase 五張資料表 ‧ 非線性有向圖拓撲 ‧ 時間加權 WIP 與跨組基準診斷</p>
+            <p id="dashboardSubtitle" class="text-xs text-slate-400 mt-0.5">即時串接 Supabase 五張資料表 ‧ 非線性階段拓撲 ‧ 時間加權 WIP 與跨組基準診斷</p>
           </div>
         </div>
 
@@ -180,7 +180,7 @@
             立即同步
           </button>
 
-          <button onclick="downloadCurrentJson()" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="下載目前篩選條件之 v3.7 JSON 檔案">
+          <button onclick="downloadCurrentJson()" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="下載目前篩選條件之 v3.8 JSON 檔案">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
             匯出 JSON
           </button>
@@ -269,7 +269,7 @@
         </div>
       </div>
 
-      <!-- Non-Linear Directed Graph Topology Canvas (SVG Bezier Arrows + Layered Nodes) -->
+      <!-- Non-Linear Directed Graph Topology Canvas (SVG Bezier Arrows + Parallel Stage Columns) -->
       <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-4 text-slate-300">
@@ -584,7 +584,7 @@
   </main>
 
   <footer class="border-t border-slate-800/80 mt-10 py-5 text-center text-xs text-slate-500">
-    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ v3.7 非線性拓撲有向圖版
+    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ v3.8 平行階段拓撲版
   </footer>
 
   <!-- Embedded Supabase Connector & Non-Linear Topology Dashboard Engine -->
@@ -709,7 +709,7 @@
         );
         const output = {
           metadata: {
-            relay_schema_version: "3.7",
+            relay_schema_version: "3.8",
             timezone: "Asia/Taipei",
             group_id: groups === null ? "ALL" : groups.size === 1 ? [...groups][0] : "MULTI",
             round,
@@ -766,6 +766,16 @@
 
     const GROUP_STATION_PRESETS = { G03: 7 };
 
+    // 手動指定各組別的「平行階段分組」（同一個陣列代表同階段垂直並排）
+    const GROUP_STAGE_PRESETS = {
+      G03: [
+        ['ST01', 'ST02', 'ST03', 'ST04'], // 一、二、三、四階段並排在一起
+        ['ST05'],
+        ['ST06'],
+        ['ST07']
+      ]
+    };
+
     const STATION_PALETTE = [
       { border: '#f43f5e', bg: 'rgba(244, 63, 94, 0.18)', text: 'text-rose-300', badge: 'bg-rose-500/20 text-rose-300 border-rose-500/40', cardBorder: 'border-rose-500/35', accent: 'accent-rose-500' },
       { border: '#f59e0b', bg: 'rgba(245, 158, 11, 0.18)', text: 'text-amber-300', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40', cardBorder: 'border-amber-500/35', accent: 'accent-amber-500' },
@@ -799,7 +809,7 @@
     let isDraggingSimSlider = false;
 
     // =========================================================================
-    // 3. NON-LINEAR TOPOLOGY GRAPH BUILDER (SUPPORTS BRANCH/MERGE/SKIP/REWORK)
+    // 3. NON-LINEAR TOPOLOGY GRAPH BUILDER (WITH GROUP_STAGE_PRESETS SUPPORT)
     // =========================================================================
     function resolveGroupStations(group, baseGroupId) {
       const stSet = new Set();
@@ -887,11 +897,9 @@
         if (sourceType === 'EVENT') edge.count += 1;
       };
 
-      // 1. Edges from ta3_station_flow (if present)
+      // 1. Edges from ta3_station_flow
       (group.ta3_station_flow || []).forEach(r => {
-        if (r.from_station && r.to_station) {
-          addEdge(r.from_station, r.to_station, 'SCHEMA');
-        }
+        if (r.from_station && r.to_station) addEdge(r.from_station, r.to_station, 'SCHEMA');
       });
 
       // 2. Real observed edges from ta1_events per product_id
@@ -915,69 +923,88 @@
         }
       });
 
-      // 3. Fallback: if no edges found at all, connect sequentially
+      // 3. Fallback edges if empty
+      const rawGid = String(group.base_group_id || group.group_id || selectedCloudGroupId || '').trim().toUpperCase();
+      const matchedPrefix = rawGid.match(/^G\d+/)?.[0] || rawGid;
+      const presetStages = GROUP_STAGE_PRESETS[matchedPrefix];
+
       if (edgeMap.size === 0) {
-        for (let i = 0; i < stations.length - 1; i++) {
-          addEdge(stations[i], stations[i + 1], 'SCHEMA');
+        if (presetStages && presetStages.length > 1) {
+          for (let l = 0; l < presetStages.length - 1; l++) {
+            presetStages[l].forEach(f => {
+              presetStages[l + 1].forEach(t => addEdge(f, t, 'SCHEMA'));
+            });
+          }
+        } else {
+          for (let i = 0; i < stations.length - 1; i++) {
+            addEdge(stations[i], stations[i + 1], 'SCHEMA');
+          }
         }
       }
 
-      // Classify edges (Rework / Skip / Forward)
-      const stOrder = {};
-      stations.forEach((s, i) => { stOrder[s] = i; });
-      const edges = [...edgeMap.values()].map(e => {
-        const fi = stOrder[e.from];
-        const ti = stOrder[e.to];
-        e.isRework = ti < fi;
-        e.isSkip = ti - fi > 1;
-        return e;
-      });
+      const edges = [...edgeMap.values()];
 
-      // Compute Topological Layers (longest path layering for DAG forward edges)
+      // 4. 優先套用 GROUP_STAGE_PRESETS 計算層級；若未設定則自動 DAG 拓撲分層
       const layerMap = {};
-      stations.forEach(s => { layerMap[s] = 0; });
-      const forwardEdges = edges.filter(e => !e.isRework);
+      let layers = [];
 
-      for (let iter = 0; iter < stations.length; iter++) {
-        let changed = false;
-        forwardEdges.forEach(e => {
-          if (layerMap[e.from] + 1 > layerMap[e.to]) {
-            layerMap[e.to] = layerMap[e.from] + 1;
-            changed = true;
-          }
-        });
-        if (!changed) break;
+      if (presetStages && presetStages.length > 0) {
+        const assigned = new Set();
+        layers = presetStages.map((stageArr, layerIdx) => {
+          const valid = stageArr.map(normalizeStationId).filter(s => stations.includes(s));
+          valid.forEach(s => {
+            layerMap[s] = layerIdx;
+            assigned.add(s);
+          });
+          return valid;
+        }).filter(arr => arr.length > 0);
+
+        const extras = stations.filter(s => !assigned.has(s));
+        if (extras.length > 0) {
+          extras.forEach(s => { layerMap[s] = layers.length; });
+          layers.push(extras);
+        }
+      } else {
+        stations.forEach(s => { layerMap[s] = 0; });
+        const stOrder = {};
+        stations.forEach((s, i) => { stOrder[s] = i; });
+        const tempForward = edges.filter(e => stOrder[e.to] > stOrder[e.from]);
+        for (let iter = 0; iter < stations.length; iter++) {
+          let changed = false;
+          tempForward.forEach(e => {
+            if (layerMap[e.from] + 1 > layerMap[e.to]) {
+              layerMap[e.to] = layerMap[e.from] + 1;
+              changed = true;
+            }
+          });
+          if (!changed) break;
+        }
+        const maxLayer = Math.max(...Object.values(layerMap), 0);
+        layers = Array.from({ length: maxLayer + 1 }, () => []);
+        stations.forEach(s => { layers[layerMap[s]].push(s); });
       }
 
-      // Group stations into layers
-      const maxLayer = Math.max(...Object.values(layerMap), 0);
-      const layers = Array.from({ length: maxLayer + 1 }, () => []);
-      stations.forEach(s => {
-        layers[layerMap[s]].push(s);
+      // 5. 依據分層重新分類連線（同層平行站之間的連線不標示為跳站或回流）
+      edges.forEach(e => {
+        const fl = layerMap[e.from] ?? 0;
+        const tl = layerMap[e.to] ?? 0;
+        e.isRework = tl < fl;
+        e.isSkip = (tl - fl) > 1;
+        e.isSameStage = fl === tl;
       });
 
-      // Identify entry nodes (no forward incoming) & exit nodes (no forward outgoing)
-      const inDeg = {};
-      const outDeg = {};
-      stations.forEach(s => { inDeg[s] = 0; outDeg[s] = 0; });
-      forwardEdges.forEach(e => {
-        inDeg[e.to] += 1;
-        outDeg[e.from] += 1;
-      });
-      const entryStations = stations.filter(s => inDeg[s] === 0);
-      const exitStations = stations.filter(s => outDeg[s] === 0);
+      const entryStations = layers[0] && layers[0].length ? layers[0] : [stations[0]];
+      const exitStations = layers[layers.length - 1] && layers[layers.length - 1].length ? layers[layers.length - 1] : [stations[stations.length - 1]];
 
-      const hasBranch = Object.values(outDeg).some(d => d > 1);
-      const hasMerge = Object.values(inDeg).some(d => d > 1);
+      const hasParallel = layers.some(l => l.length > 1);
       const hasRework = edges.some(e => e.isRework);
       const hasSkip = edges.some(e => e.isSkip);
-      const isLinear = !hasBranch && !hasMerge && !hasRework && !hasSkip;
+      const isLinear = !hasParallel && !hasRework && !hasSkip;
 
       let typeLabel = '線性序列拓撲 (Linear)';
       if (!isLinear) {
         const tags = [];
-        if (hasBranch) tags.push('分流');
-        if (hasMerge) tags.push('匯流');
+        if (hasParallel) tags.push('平行階段');
         if (hasSkip) tags.push('跳站');
         if (hasRework) tags.push('回流重工');
         typeLabel = `非線性網狀拓撲 (${tags.join(' / ')})`;
@@ -986,8 +1013,8 @@
       return {
         layers,
         edges,
-        entryStations: entryStations.length ? entryStations : [stations[0]],
-        exitStations: exitStations.length ? exitStations : [stations[stations.length - 1]],
+        entryStations,
+        exitStations,
         uniquePaths: [...uniquePaths.entries()].sort((a, b) => b[1] - a[1]),
         typeLabel,
         isLinear
@@ -1118,7 +1145,7 @@
       const displayTitlePrefix = selectedCloudRound === 'ALL' ? gid : `${gid}-${selectedCloudRound.replace('TEST', 'T')}`;
 
       currentDb = {
-        relay_schema_version: '3.7',
+        relay_schema_version: '3.8',
         groups: {
           [gid]: {
             group_id: displayTitlePrefix,
@@ -1231,7 +1258,7 @@
     }
 
     // =========================================================================
-    // 6. INFINITE BUFFER REBUILDER (EXACT MATCH WITH EVENT-DRIVEN ALGORITHM)
+    // 6. INFINITE BUFFER REBUILDER
     // =========================================================================
     function rebuildInfiniteBufferFromEvents(matchedEvents, runStartMs, runEndMs, stationList, bufferList) {
       const stationIdxMap = {};
@@ -1500,7 +1527,7 @@
 
       const topoGraph = buildTopologyGraph(activeGroup, activeStations);
 
-      const schemaVer = currentDb.relay_schema_version || activeGroup.relay_schema_version || '3.7';
+      const schemaVer = currentDb.relay_schema_version || activeGroup.relay_schema_version || '3.8';
       document.getElementById('dashboardTitle').textContent = `${activeGroup.group_id} 產線雲端 Digital Shadow 與基準績效診斷看板`;
       document.getElementById('dashboardSubtitle').textContent = `即時串接 Supabase 五張資料表 ‧ ${topoGraph.typeLabel} ‧ 時間加權 WIP 診斷`;
       document.getElementById('stationCountBadge').textContent = `工作站數量：${activeStations.length} 站 (${activeStations[0]}~${activeStations[activeStations.length - 1]})`;
@@ -1596,7 +1623,6 @@
       const activeBatch = computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[batchKeys[0]];
       const endBufs = activeBatch ? activeBatch.endBufState : {};
 
-      // Build Layered HTML: [RAW IN] -> [Layer 0] -> [Layer 1] ... -> [OUT]
       let html = `
         <div id="topoNode_RAW_IN" class="w-28 shrink-0 flex flex-col items-center justify-center p-3 rounded-xl bg-slate-900/95 border border-cyan-500/40 text-center shadow-lg">
           <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">起點投料</span>
@@ -1607,7 +1633,11 @@
       `;
 
       topoGraph.layers.forEach((layerStations, layerIdx) => {
-        html += `<div class="flex flex-col justify-center gap-4 shrink-0" data-layer="${layerIdx}">`;
+        const isParallelLayer = layerStations.length > 1;
+        html += `<div class="flex flex-col justify-center gap-3 shrink-0" data-layer="${layerIdx}">`;
+        if (isParallelLayer) {
+          html += `<div class="text-center text-[10px] font-mono font-semibold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 rounded-lg py-0.5 px-2">平行階段 #${layerIdx + 1}（${layerStations.join(' / ')}）</div>`;
+        }
         layerStations.forEach(st => {
           const s = stationStatsCache[st] || { mean: 0, cv: 0, count: 0 };
           const isBn = st === bottleneckId && s.mean > 0;
@@ -1615,7 +1645,7 @@
 
           let cardClass = 'w-44 rounded-2xl bg-slate-900/95 border border-slate-700/90 p-3.5 relative shadow-xl';
           let badgeClass = 'px-2 py-0.5 text-[10px] font-semibold rounded-md bg-slate-800 text-slate-300 border border-slate-700';
-          let badgeText = `Layer ${layerIdx + 1}`;
+          let badgeText = `階段 ${layerIdx + 1}`;
           let meanTextClass = 'text-cyan-300 font-bold';
 
           if (isBn) {
@@ -1656,7 +1686,6 @@
         html += `</div>`;
       });
 
-      const finalSt = activeStations[activeStations.length - 1];
       const finalEvents = events.filter(e => topoGraph.exitStations.includes(normalizeStationId(e.station_id)));
       const batchCounts = {};
       finalEvents.forEach(e => {
@@ -1676,7 +1705,6 @@
 
       container.innerHTML = html;
 
-      // Render Routing Paths Summary Bar
       const pathsBar = document.getElementById('routingPathsBar');
       if (topoGraph.uniquePaths.length > 0) {
         pathsBar.innerHTML = `<span class="text-slate-400">實際偵測路徑：</span>` + topoGraph.uniquePaths.slice(0, 6).map(([p, cnt]) =>
@@ -1686,7 +1714,6 @@
         pathsBar.innerHTML = `<span class="text-slate-500">尚無實際產品流轉軌跡紀錄。</span>`;
       }
 
-      // Draw SVG Bezier Arrows after DOM layout settles
       requestAnimationFrame(() => drawTopologySvgEdges(topoGraph, endBufs));
     }
 
@@ -1727,52 +1754,57 @@
 
       const pathsHtml = [];
 
-      // Entry arrows from RAW_IN
+      // Entry arrows from RAW_IN to all Layer 0 stations (e.g. ST01..ST04)
       topoGraph.entryStations.forEach(st => {
         const a = getAnchor('RAW_IN', 'right');
         const b = getAnchor(st, 'left');
         if (!a || !b) return;
         const cx = (a.x + b.x) / 2;
-        pathsHtml.push(`<path d="M ${a.x} ${a.y} C ${cx} ${a.y}, ${cx} ${b.y}, ${b.x - 2} ${b.y}" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrowCyan)" opacity="0.8" />`);
+        pathsHtml.push(`<path d="M ${a.x} ${a.y} C ${cx} ${a.y}, ${cx} ${b.y}, ${b.x - 2} ${b.y}" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrowCyan)" opacity="0.85" />`);
       });
 
-      // Exit arrows to OUT
+      // Exit arrows from all final layer stations to OUT
       topoGraph.exitStations.forEach(st => {
         const a = getAnchor(st, 'right');
         const b = getAnchor('OUT', 'left');
         if (!a || !b) return;
         const cx = (a.x + b.x) / 2;
-        pathsHtml.push(`<path d="M ${a.x} ${a.y} C ${cx} ${a.y}, ${cx} ${b.y}, ${b.x - 2} ${b.y}" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowCyan)" opacity="0.8" />`);
+        pathsHtml.push(`<path d="M ${a.x} ${a.y} C ${cx} ${a.y}, ${cx} ${b.y}, ${b.x - 2} ${b.y}" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowCyan)" opacity="0.85" />`);
       });
 
       // Station-to-Station Edges
       topoGraph.edges.forEach((edge, idx) => {
+        if (edge.isSameStage) {
+          // 同階段平行站之間的資料流：以柔和虛線標示於左側邊緣，不誤判為跳站或回流
+          const a = getAnchor(edge.from, 'right');
+          const b = getAnchor(edge.to, 'right');
+          if (!a || !b) return;
+          const arcX = Math.max(a.x, b.x) + 18;
+          pathsHtml.push(`<path d="M ${a.x} ${a.y} C ${arcX} ${a.y}, ${arcX} ${b.y}, ${b.x} ${b.y}" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.45" />`);
+          return;
+        }
+
         if (edge.isRework) {
-          // Rework / Backward Loop (arc over the bottom)
           const a = getAnchor(edge.from, 'bottom');
           const b = getAnchor(edge.to, 'bottom');
           if (!a || !b) return;
           const dropY = Math.max(a.y, b.y) + 28 + (idx % 2) * 14;
           const d = `M ${a.x} ${a.y} C ${a.x} ${dropY}, ${b.x} ${dropY}, ${b.x} ${b.y + 4}`;
           pathsHtml.push(`<path d="${d}" fill="none" stroke="#c084fc" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrowPurple)" />`);
-          const lx = (a.x + b.x) / 2;
-          const ly = dropY - 4;
+          const lx = (a.x + b.x) / 2, ly = dropY - 4;
           pathsHtml.push(`<rect x="${lx - 26}" y="${ly - 10}" width="52" height="16" rx="6" fill="#0f172a" stroke="#a855f7" stroke-width="1" />`);
           pathsHtml.push(`<text x="${lx}" y="${ly + 2}" text-anchor="middle" fill="#e9d5ff" font-size="9" font-family="JetBrains Mono">回流 ${edge.count}</text>`);
         } else if (edge.isSkip) {
-          // Skip Edge (arc over the top)
           const a = getAnchor(edge.from, 'top');
           const b = getAnchor(edge.to, 'top');
           if (!a || !b) return;
           const liftY = Math.min(a.y, b.y) - 26 - (idx % 2) * 14;
           const d = `M ${a.x} ${a.y} C ${a.x} ${liftY}, ${b.x} ${liftY}, ${b.x} ${b.y - 4}`;
           pathsHtml.push(`<path d="${d}" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrowAmber)" />`);
-          const lx = (a.x + b.x) / 2;
-          const ly = liftY + 6;
+          const lx = (a.x + b.x) / 2, ly = liftY + 6;
           pathsHtml.push(`<rect x="${lx - 24}" y="${ly - 10}" width="48" height="16" rx="6" fill="#0f172a" stroke="#f59e0b" stroke-width="1" />`);
           pathsHtml.push(`<text x="${lx}" y="${ly + 2}" text-anchor="middle" fill="#fde68a" font-size="9" font-family="JetBrains Mono">跳站 ${edge.count}</text>`);
         } else {
-          // Normal Forward Edge (horizontal Bezier with buffer WIP pill)
           const a = getAnchor(edge.from, 'right');
           const b = getAnchor(edge.to, 'left');
           if (!a || !b) return;
@@ -1781,8 +1813,7 @@
           pathsHtml.push(`<path d="${d}" fill="none" stroke="#22d3ee" stroke-width="2.2" marker-end="url(#arrowCyan)" opacity="0.9" />`);
 
           const wip = endBufs[edge.bufferId] ?? 0;
-          const mx = (a.x + b.x) / 2;
-          const my = (a.y + b.y) / 2;
+          const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
           const pillBg = wip > 0 ? '#451a03' : '#0f172a';
           const pillBorder = wip > 0 ? '#f59e0b' : '#334155';
           const textColor = wip > 0 ? '#fde68a' : '#67e8f9';
@@ -2409,7 +2440,7 @@
               <span class="text-xs font-mono text-emerald-400">回流事件 = 0 筆</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>證據數據：</strong><span class="font-mono text-white">${activeGroup.group_id}</span> 所有追蹤件皆沿順向（或分流／跳站）路徑流轉，共偵測到 <span class="font-mono text-cyan-300">${topoGraph.uniquePaths.length}</span> 種路由組合。<br>
+              <strong>證據數據：</strong><span class="font-mono text-white">${activeGroup.group_id}</span> 所有追蹤件皆沿順向（或平行階段）路徑流轉，共偵測到 <span class="font-mono text-cyan-300">${topoGraph.uniquePaths.length}</span> 種路由組合。<br>
               <strong class="text-cyan-300">持續精進：</strong>維持標準作業節拍，關注瓶頸站 <span class="font-mono">${bottleneckId}</span> 的工時波動。
             </p>
           </div>
@@ -2479,7 +2510,7 @@
             <span class="text-xs font-mono text-cyan-400">WIP=9999 (${anomalies.wip9999Count}筆)</span>
           </div>
           <p class="text-xs text-slate-300 leading-relaxed">
-            <strong>證據數據：</strong><span class="font-mono">ta1_events</span> 首站 <span class="font-mono">wip_before_start</span> 填入 <span class="font-mono text-rose-300">9999</span> 佔位碼共 <span class="font-mono text-white">${anomalies.wip9999Count}</span> 筆；看板已啟用「非線性拓撲有向圖解析」與「無限 Buffer Event 重建」。<br>
+            <strong>證據數據：</strong><span class="font-mono">ta1_events</span> 首站 <span class="font-mono">wip_before_start</span> 填入 <span class="font-mono text-rose-300">9999</span> 佔位碼共 <span class="font-mono text-white">${anomalies.wip9999Count}</span> 筆；看板已啟用「平行階段拓撲設定」與「無限 Buffer Event 重建」。<br>
             <strong class="text-cyan-300">改善對策：</strong>將起點站初始 WIP 規範為 <span class="font-mono">NULL</span> 避免統計污染。
           </p>
         </div>
@@ -2586,7 +2617,7 @@
         if (!parsed.groups && Array.isArray(parsed.ta1_events)) {
           const gid = parsed.metadata?.group_id || parsed.ta1_events[0]?.group_id || 'GROUP';
           currentDb = {
-            relay_schema_version: parsed.metadata?.relay_schema_version || '3.7',
+            relay_schema_version: parsed.metadata?.relay_schema_version || '3.8',
             groups: {
               [gid]: {
                 group_id: gid, base_group_id: gid,
@@ -2650,7 +2681,6 @@
       startAutoSync();
     });
 
-    // Redraw SVG arrows on window resize so curves remain anchored
     window.addEventListener('resize', () => {
       if (activeGroup && activeStations.length) {
         const topoGraph = buildTopologyGraph(activeGroup, activeStations);
