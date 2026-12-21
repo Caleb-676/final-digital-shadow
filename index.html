@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>產線雲端 Digital Shadow 與基準績效診斷看板 v3.8</title>
+  <title>產線雲端 Digital Shadow 與基準績效診斷看板 v3.9</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js -->
@@ -141,7 +141,7 @@
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                 Supabase 自動同步中 (3s)
               </span>
-              <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.8 Stage-Grouped Topology</span>
+              <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.9 Stage-Synced WIP</span>
             </div>
             <p id="dashboardSubtitle" class="text-xs text-slate-400 mt-0.5">即時串接 Supabase 五張資料表 ‧ 非線性階段拓撲 ‧ 時間加權 WIP 與跨組基準診斷</p>
           </div>
@@ -180,7 +180,7 @@
             立即同步
           </button>
 
-          <button onclick="downloadCurrentJson()" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="下載目前篩選條件之 v3.8 JSON 檔案">
+          <button onclick="downloadCurrentJson()" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="下載目前篩選條件之 v3.9 JSON 檔案">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
             匯出 JSON
           </button>
@@ -269,7 +269,7 @@
         </div>
       </div>
 
-      <!-- Non-Linear Directed Graph Topology Canvas (SVG Bezier Arrows + Parallel Stage Columns) -->
+      <!-- Non-Linear Directed Graph Topology Canvas -->
       <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-4 text-slate-300">
@@ -282,14 +282,11 @@
 
         <div class="overflow-x-auto pb-2">
           <div id="topologyGraphWrapper" class="relative min-w-max py-4 px-2">
-            <!-- SVG Connector Layer -->
             <svg id="topologySvgLayer" class="absolute inset-0 pointer-events-none z-0 overflow-visible"></svg>
-            <!-- Layered Node Columns -->
             <div id="dynamicTopologyContainer" class="relative z-10 flex items-center gap-16"></div>
           </div>
         </div>
 
-        <!-- Detected Routing Paths Badges -->
         <div id="routingPathsBar" class="pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-2 text-[11px] font-mono"></div>
       </div>
     </section>
@@ -310,17 +307,17 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
             <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold">INFINITE BUFFER (REBUILT FROM EVENT)</span>
-              <h3 id="wipChartTitle" class="text-sm font-bold text-white">WIP 階梯圖：全線合計（無限 Buffer / 由歷史 Event 重建）</h3>
+              <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold">INFINITE BUFFER (STAGE-AWARE REBUILD)</span>
+              <h3 id="wipChartTitle" class="text-sm font-bold text-white">WIP 階梯圖：全線合計（無限 Buffer / 依階段拓撲重建）</h3>
             </div>
             <p id="wipChartSubtitle" class="text-xs text-slate-400 mt-1">
-              由歷史加工紀錄 (<span class="font-mono text-cyan-300">ta1_events</span>) 依無限 Buffer 規則重建時間軸（含期初備料 <span class="font-mono">INIT</span>、上游完工 <span class="text-emerald-300">+1</span>、下游開工 <span class="text-rose-300">-1</span>），紅點標記全線最高同時 WIP 峰值。
+              由歷史加工紀錄 (<span class="font-mono text-cyan-300">ta1_events</span>) 依階段拓撲重建時間軸（第 1 階段平行站完工匯流 <span class="text-emerald-300">+1</span>、下游階段開工消耗 <span class="text-rose-300">-1</span>），紅點標記全線最高同時 WIP 峰值。
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2 self-start">
             <select id="bufferChartViewMode" onchange="renderWipStepChart()" class="bg-slate-900 border border-slate-700 text-cyan-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-cyan-500">
               <option value="TOTAL" selected>WIP 階梯圖：全線合計</option>
-              <option value="SPLIT">WIP 階梯圖：各站間 Buffer 分開顯示</option>
+              <option value="SPLIT">WIP 階梯圖：各階段 Buffer 分開顯示</option>
             </select>
             <button onclick="toggleWipCalcTable()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
@@ -584,10 +581,10 @@
   </main>
 
   <footer class="border-t border-slate-800/80 mt-10 py-5 text-center text-xs text-slate-500">
-    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ v3.8 平行階段拓撲版
+    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ v3.9 階段拓撲同步版
   </footer>
 
-  <!-- Embedded Supabase Connector & Non-Linear Topology Dashboard Engine -->
+  <!-- Embedded Supabase Connector & Stage-Aware Dashboard Engine -->
   <script>
     // =========================================================================
     // 1. SUPABASE CLOUD REST API CONNECTOR
@@ -709,7 +706,7 @@
         );
         const output = {
           metadata: {
-            relay_schema_version: "3.8",
+            relay_schema_version: "3.9",
             timezone: "Asia/Taipei",
             group_id: groups === null ? "ALL" : groups.size === 1 ? [...groups][0] : "MULTI",
             round,
@@ -766,13 +763,12 @@
 
     const GROUP_STATION_PRESETS = { G03: 7 };
 
-    // 手動指定各組別的「平行階段分組」（同一個陣列代表同階段垂直並排）
     const GROUP_STAGE_PRESETS = {
       G03: [
-        ['ST01', 'ST02', 'ST03', 'ST04'], // 一、二、三、四階段並排在一起
-        ['ST05'],
-        ['ST06'],
-        ['ST07']
+        ['ST01', 'ST02', 'ST03', 'ST04'], // 第一階段：一、二、三、四站同時平行作業
+        ['ST05'],                         // 第二階段
+        ['ST06'],                         // 第三階段
+        ['ST07']                          // 第四階段（終點）
       ]
     };
 
@@ -794,6 +790,7 @@
     let activeGroup = null;
     let activeStations = ['ST01', 'ST02', 'ST03'];
     let activeBuffers = ['ST01_ST02', 'ST02_ST03'];
+    let currentTopoGraph = null;
     let currentWipBatchMode = '';
     let wipChartInstance = null;
     let stationTotalWipChartInstance = null;
@@ -809,7 +806,7 @@
     let isDraggingSimSlider = false;
 
     // =========================================================================
-    // 3. NON-LINEAR TOPOLOGY GRAPH BUILDER (WITH GROUP_STAGE_PRESETS SUPPORT)
+    // 3. NON-LINEAR TOPOLOGY GRAPH BUILDER (WITH GROUP_STAGE_PRESETS)
     // =========================================================================
     function resolveGroupStations(group, baseGroupId) {
       const stSet = new Set();
@@ -890,19 +887,17 @@
         if (!f || !t || f === t || !stations.includes(f) || !stations.includes(t)) return;
         const key = `${f}->${t}`;
         if (!edgeMap.has(key)) {
-          edgeMap.set(key, { from: f, to: t, count: 0, bufferId: `${f}_${t}`, isFromSchema: false, isRework: false, isSkip: false });
+          edgeMap.set(key, { from: f, to: t, count: 0, bufferId: `${f}_${t}`, isFromSchema: false, isRework: false, isSkip: false, isSameStage: false });
         }
         const edge = edgeMap.get(key);
         if (sourceType === 'SCHEMA') edge.isFromSchema = true;
         if (sourceType === 'EVENT') edge.count += 1;
       };
 
-      // 1. Edges from ta3_station_flow
       (group.ta3_station_flow || []).forEach(r => {
         if (r.from_station && r.to_station) addEdge(r.from_station, r.to_station, 'SCHEMA');
       });
 
-      // 2. Real observed edges from ta1_events per product_id
       const events = [...(group.ta1_events || [])].sort(
         (a, b) => new Date(a.start_time) - new Date(b.start_time)
       );
@@ -923,7 +918,6 @@
         }
       });
 
-      // 3. Fallback edges if empty
       const rawGid = String(group.base_group_id || group.group_id || selectedCloudGroupId || '').trim().toUpperCase();
       const matchedPrefix = rawGid.match(/^G\d+/)?.[0] || rawGid;
       const presetStages = GROUP_STAGE_PRESETS[matchedPrefix];
@@ -943,8 +937,6 @@
       }
 
       const edges = [...edgeMap.values()];
-
-      // 4. 優先套用 GROUP_STAGE_PRESETS 計算層級；若未設定則自動 DAG 拓撲分層
       const layerMap = {};
       let layers = [];
 
@@ -984,7 +976,6 @@
         stations.forEach(s => { layers[layerMap[s]].push(s); });
       }
 
-      // 5. 依據分層重新分類連線（同層平行站之間的連線不標示為跳站或回流）
       edges.forEach(e => {
         const fl = layerMap[e.from] ?? 0;
         const tl = layerMap[e.to] ?? 0;
@@ -1012,6 +1003,7 @@
 
       return {
         layers,
+        layerMap,
         edges,
         entryStations,
         exitStations,
@@ -1145,7 +1137,7 @@
       const displayTitlePrefix = selectedCloudRound === 'ALL' ? gid : `${gid}-${selectedCloudRound.replace('TEST', 'T')}`;
 
       currentDb = {
-        relay_schema_version: '3.8',
+        relay_schema_version: '3.9',
         groups: {
           [gid]: {
             group_id: displayTitlePrefix,
@@ -1258,60 +1250,79 @@
     }
 
     // =========================================================================
-    // 6. INFINITE BUFFER REBUILDER
+    // 6. STAGE-AWARE INFINITE BUFFER REBUILDER (G03-T3 MAX WIP = 6 EXACT MATCH)
     // =========================================================================
-    function rebuildInfiniteBufferFromEvents(matchedEvents, runStartMs, runEndMs, stationList, bufferList) {
-      const stationIdxMap = {};
-      stationList.forEach((st, i) => { stationIdxMap[st] = i; });
-      const finalStationIdx = stationList.length - 1;
+    function rebuildInfiniteBufferFromEvents(matchedEvents, runStartMs, runEndMs, topoGraph) {
+      const layers = topoGraph.layers;
+      const layerMap = topoGraph.layerMap;
+      const numStages = layers.length;
+
+      // 建立階段間緩衝區清單：例如 G03 為 Stage1_to_Stage2 (ST01~ST04 -> ST05), ST05_ST06, ST06_ST07
+      const stageBufferNames = [];
+      for (let l = 0; l < numStages - 1; l++) {
+        const curLabel = layers[l].length > 1 ? `階段${l + 1}(${layers[l][0]}~${layers[l][layers[l].length - 1]})` : layers[l][0];
+        const nxtLabel = layers[l + 1].length > 1 ? `階段${l + 2}(${layers[l + 1][0]}~${layers[l + 1][layers[l + 1].length - 1]})` : layers[l + 1][0];
+        stageBufferNames.push(`${curLabel}→${nxtLabel}`);
+      }
 
       const sortedEvs = [...matchedEvents].sort((a, b) => {
         const dt = new Date(a.start_time) - new Date(b.start_time);
         return dt !== 0 ? dt : (Number(a.id) - Number(b.id));
       });
 
-      const firstStationByProduct = {};
+      // 偵測期初備料：若某產品首筆加工發生在「第 2 階段以後 (layer > 0)」，則期初已存在於其上游階段緩衝區中
+      const firstLayerByProduct = {};
       sortedEvs.forEach(ev => {
         const pid = ev.product_id;
         const st = normalizeStationId(ev.station_id);
-        if (!(pid in firstStationByProduct) && st in stationIdxMap) firstStationByProduct[pid] = stationIdxMap[st];
+        if (!(pid in firstLayerByProduct) && st in layerMap) {
+          firstLayerByProduct[pid] = layerMap[st];
+        }
       });
 
       const initBufferCounts = {};
-      bufferList.forEach(b => { initBufferCounts[b] = 0; });
-      Object.values(firstStationByProduct).forEach(stIdx => {
-        if (stIdx > 0 && stIdx - 1 < bufferList.length) {
-          const upBuf = bufferList[stIdx - 1];
+      stageBufferNames.forEach(b => { initBufferCounts[b] = 0; });
+      Object.values(firstLayerByProduct).forEach(lIdx => {
+        if (lIdx > 0 && lIdx - 1 < stageBufferNames.length) {
+          const upBuf = stageBufferNames[lIdx - 1];
           initBufferCounts[upBuf] = (initBufferCounts[upBuf] || 0) + 1;
         }
       });
 
+      // 依階段拓撲產生進出緩衝區事件：
+      // - 第 1 階段 (layer 0, 如 ST01~ST04) 開工不扣站間緩衝，完工匯流入下游緩衝 (+1)
+      // - 第 2 階段以後 (layer > 0, 如 ST05~ST07) 開工消耗上游緩衝 (-1)，非終點完工流入下游緩衝 (+1)
       const rawTransitions = [];
       sortedEvs.forEach(ev => {
         const st = normalizeStationId(ev.station_id);
-        const stIdx = stationIdxMap[st];
-        if (stIdx === undefined) return;
+        const lIdx = layerMap[st];
+        if (lIdx === undefined) return;
         const sMs = new Date(ev.start_time).getTime();
         const fMs = ev.finish_time ? new Date(ev.finish_time).getTime() : NaN;
 
-        if (stIdx > 0 && !isNaN(sMs)) {
+        if (lIdx > 0 && !isNaN(sMs)) {
           rawTransitions.push({
-            timeMs: Math.max(runStartMs, Math.min(runEndMs, sMs)), delta: -1,
-            bufferId: bufferList[stIdx - 1], eventType: `START_CONSUME (${st} 開工)`,
+            timeMs: Math.max(runStartMs, Math.min(runEndMs, sMs)),
+            delta: -1,
+            bufferId: stageBufferNames[lIdx - 1],
+            eventType: `START_CONSUME (${st} 開工)`,
             clock: formatClock(ev.start_time, ev.start_clock)
           });
         }
-        if (stIdx < finalStationIdx && !isNaN(fMs)) {
+        if (lIdx < numStages - 1 && !isNaN(fMs)) {
           rawTransitions.push({
-            timeMs: Math.max(runStartMs, Math.min(runEndMs, fMs)), delta: 1,
-            bufferId: bufferList[stIdx], eventType: `FINISH_PRODUCE (${st} 完工)`,
+            timeMs: Math.max(runStartMs, Math.min(runEndMs, fMs)),
+            delta: 1,
+            bufferId: stageBufferNames[lIdx],
+            eventType: `FINISH_PRODUCE (${st} 完工)`,
             clock: formatClock(ev.finish_time, ev.finish_clock)
           });
         }
       });
 
+      // 同一瞬間先執行 +1 再執行 -1，完整保留交接瞬間最高峰值 (G03-T3 = 6 件)
       rawTransitions.sort((a, b) => (a.timeMs - b.timeMs) || (b.delta - a.delta));
-      return { initBufferCounts, rawTransitions };
+      return { stageBufferNames, initBufferCounts, rawTransitions };
     }
 
     function buildActiveStationWipSeries(runEvents, baseStartMs, baseEndMs, stationList) {
@@ -1368,11 +1379,10 @@
       return { points, avgByStation, avgTotal: Number((areaTot / span).toFixed(3)), maxTotal };
     }
 
-    function computeTimeWeightedWipAnalytics(group) {
+    function computeTimeWeightedWipAnalytics(group, topoGraph) {
       const runs = [...(group.ta4_production_run || [])].sort((a, b) => new Date(a.started_at) - new Date(b.started_at));
       const events = group.ta1_events || [];
       const results = {};
-      const lastStation = activeStations[activeStations.length - 1] || 'ST03';
 
       const effectiveRuns = runs.length > 0 ? runs : [{
         id: 'VIRTUAL-RUN', flow_key: `${group.group_id || 'RUN'}-LIVE`,
@@ -1392,10 +1402,10 @@
           return sMs >= runStartMs - 1000 && sMs <= runEndMs + 1000;
         });
 
-        const rebuilt = rebuildInfiniteBufferFromEvents(matchedTa1Events, runStartMs, runEndMs, activeStations, activeBuffers);
+        const rebuilt = rebuildInfiniteBufferFromEvents(matchedTa1Events, runStartMs, runEndMs, topoGraph);
         const bufState = { ...rebuilt.initBufferCounts };
         const bufAreas = {}, bufZeroTime = {};
-        activeBuffers.forEach(b => { bufAreas[b] = 0; bufZeroTime[b] = 0; });
+        rebuilt.stageBufferNames.forEach(b => { bufAreas[b] = 0; bufZeroTime[b] = 0; });
         const getSumBufWip = () => Object.values(bufState).reduce((s, v) => s + v, 0);
 
         const steps = [];
@@ -1454,7 +1464,7 @@
           bufSnapshot: { ...bufState }, totalWip: getSumBufWip(), dtSec: 0, areaTotal: 0
         });
 
-        const runFinishUnits = matchedTa1Events.filter(e => normalizeStationId(e.station_id) === lastStation).length;
+        const runFinishUnits = matchedTa1Events.filter(e => topoGraph.exitStations.includes(normalizeStationId(e.station_id))).length;
         const stationActiveWip = buildActiveStationWipSeries(matchedTa1Events, runStartMs, runEndMs, activeStations);
         const totalAreaAllBuf = Object.values(bufAreas).reduce((s, v) => s + v, 0);
         const avgTotalWip = makespanSec > 0 ? totalAreaAllBuf / makespanSec : 0;
@@ -1465,6 +1475,7 @@
         results[fKey] = {
           flowKey: fKey, runId: run.id, makespanSec,
           eventRecordCount: matchedTa1Events.length, wipEventCount: rebuilt.rawTransitions.length + initActiveBufs.length,
+          stageBufferNames: rebuilt.stageBufferNames,
           bufAreas, bufZeroTime, endBufState: { ...bufState },
           avgTotalWip: Number(avgTotalWip.toFixed(3)), maxTotalBufWip,
           totalStarvedSec: Number(totalStarvedSec.toFixed(1)),
@@ -1478,13 +1489,12 @@
     }
 
     // =========================================================================
-    // 7. ANOMALY & DIAGNOSTIC DETECTION ENGINE
+    // 7. ANOMALY & DIAGNOSTIC DETECTION ENGINE (STAGE-AWARE)
     // =========================================================================
-    function analyzeAnomalies(group) {
+    function analyzeAnomalies(group, topoGraph) {
       const events = [...(group.ta1_events || [])].sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
-      const stationOrder = {};
-      activeStations.forEach((st, idx) => { stationOrder[st] = idx + 1; });
-      const finalStation = activeStations[activeStations.length - 1] || 'ST03';
+      const layerMap = topoGraph.layerMap;
+      const exitStations = topoGraph.exitStations;
 
       const productHistory = {};
       reverseEventIdsGlobal = new Set();
@@ -1495,9 +1505,9 @@
         const pid = ev.product_id;
         const normSt = normalizeStationId(ev.station_id);
         if (!productHistory[pid]) productHistory[pid] = [];
-        const prevMax = productHistory[pid].reduce((m, s) => Math.max(m, stationOrder[s] || 0), 0);
-        const cur = stationOrder[normSt] || 0;
-        if (cur < prevMax) {
+        const prevMaxLayer = productHistory[pid].reduce((m, s) => Math.max(m, layerMap[s] ?? 0), 0);
+        const curLayer = layerMap[normSt] ?? 0;
+        if (curLayer < prevMaxLayer) {
           reverseEventIdsGlobal.add(ev.id);
           if (!reverseProducts.includes(pid)) reverseProducts.push(pid);
         }
@@ -1505,7 +1515,7 @@
       });
 
       Object.entries(productHistory).forEach(([pid, stations]) => {
-        if (!stations.includes(finalStation)) unclosedProductIdsGlobal.add(pid);
+        if (!stations.some(s => exitStations.includes(s))) unclosedProductIdsGlobal.add(pid);
       });
 
       const wip9999Count = events.filter(e => e.wip_before_start === 9999).length;
@@ -1525,14 +1535,14 @@
       activeStations = resolved.stations;
       activeBuffers = resolved.buffers;
 
-      const topoGraph = buildTopologyGraph(activeGroup, activeStations);
+      currentTopoGraph = buildTopologyGraph(activeGroup, activeStations);
 
-      const schemaVer = currentDb.relay_schema_version || activeGroup.relay_schema_version || '3.8';
+      const schemaVer = currentDb.relay_schema_version || activeGroup.relay_schema_version || '3.9';
       document.getElementById('dashboardTitle').textContent = `${activeGroup.group_id} 產線雲端 Digital Shadow 與基準績效診斷看板`;
-      document.getElementById('dashboardSubtitle').textContent = `即時串接 Supabase 五張資料表 ‧ ${topoGraph.typeLabel} ‧ 時間加權 WIP 診斷`;
+      document.getElementById('dashboardSubtitle').textContent = `即時串接 Supabase 五張資料表 ‧ ${currentTopoGraph.typeLabel} ‧ 時間加權 WIP 診斷`;
       document.getElementById('stationCountBadge').textContent = `工作站數量：${activeStations.length} 站 (${activeStations[0]}~${activeStations[activeStations.length - 1]})`;
-      document.getElementById('topologyTypeBadge').textContent = topoGraph.typeLabel;
-      document.getElementById('topologyEdgeSummary').textContent = `偵測到 ${topoGraph.edges.length} 條流轉路徑 / ${topoGraph.uniquePaths.length} 種產品路由`;
+      document.getElementById('topologyTypeBadge').textContent = currentTopoGraph.typeLabel;
+      document.getElementById('topologyEdgeSummary').textContent = `共 ${currentTopoGraph.layers.length} 個階段 / ${currentTopoGraph.edges.length} 條流轉路徑`;
       document.getElementById('metaSchemaVersion').textContent = `v${schemaVer} (${activeStations.length}站)`;
       document.getElementById('metaExportedAt').textContent = formatDateTime(activeGroup.exported_at).slice(0, 19);
 
@@ -1583,13 +1593,13 @@
       const bottleneckId = nonZeroMeans.length > 0 ? nonZeroMeans[0].id : activeStations[0];
       const fastestId = nonZeroMeans.length > 0 ? nonZeroMeans[nonZeroMeans.length - 1].id : activeStations[activeStations.length - 1];
 
-      computedBatchAnalytics = computeTimeWeightedWipAnalytics(activeGroup);
+      computedBatchAnalytics = computeTimeWeightedWipAnalytics(activeGroup, currentTopoGraph);
       const batchKeys = Object.keys(computedBatchAnalytics);
       if (!batchKeys.includes(currentWipBatchMode) && currentWipBatchMode !== 'ALL') {
         currentWipBatchMode = batchKeys[0] || 'ALL';
       }
 
-      renderNonLinearTopology(topoGraph, events, bottleneckId, fastestId, rawModeStr, lockCodeStr);
+      renderNonLinearTopology(currentTopoGraph, events, bottleneckId, fastestId, rawModeStr, lockCodeStr);
       renderDynamicSimulatorSliders();
       renderBatchSwitcher(batchKeys);
 
@@ -1607,13 +1617,13 @@
       stSelect.innerHTML = `<option value="ALL">工站篩選：全部工站 (${activeStations.length}站)</option>` +
         activeStations.map(st => `<option value="${st}" ${prevStFilter === st ? 'selected' : ''}>${st}</option>`).join('');
 
-      const anomalies = analyzeAnomalies(activeGroup);
+      const anomalies = analyzeAnomalies(activeGroup, currentTopoGraph);
       renderWipModule();
       renderKpiSection(bottleneckId, fastestId);
       updateSimulator();
       renderProductWaitingTable();
       renderBenchmarkTable();
-      renderDiagnosticsModule(anomalies, bottleneckId, fastestId, topoGraph);
+      renderDiagnosticsModule(anomalies, bottleneckId, fastestId, currentTopoGraph);
       renderEventsTable();
     }
 
@@ -1754,7 +1764,6 @@
 
       const pathsHtml = [];
 
-      // Entry arrows from RAW_IN to all Layer 0 stations (e.g. ST01..ST04)
       topoGraph.entryStations.forEach(st => {
         const a = getAnchor('RAW_IN', 'right');
         const b = getAnchor(st, 'left');
@@ -1763,7 +1772,6 @@
         pathsHtml.push(`<path d="M ${a.x} ${a.y} C ${cx} ${a.y}, ${cx} ${b.y}, ${b.x - 2} ${b.y}" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrowCyan)" opacity="0.85" />`);
       });
 
-      // Exit arrows from all final layer stations to OUT
       topoGraph.exitStations.forEach(st => {
         const a = getAnchor(st, 'right');
         const b = getAnchor('OUT', 'left');
@@ -1772,10 +1780,8 @@
         pathsHtml.push(`<path d="M ${a.x} ${a.y} C ${cx} ${a.y}, ${cx} ${b.y}, ${b.x - 2} ${b.y}" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrowCyan)" opacity="0.85" />`);
       });
 
-      // Station-to-Station Edges
       topoGraph.edges.forEach((edge, idx) => {
         if (edge.isSameStage) {
-          // 同階段平行站之間的資料流：以柔和虛線標示於左側邊緣，不誤判為跳站或回流
           const a = getAnchor(edge.from, 'right');
           const b = getAnchor(edge.to, 'right');
           if (!a || !b) return;
@@ -1812,14 +1818,10 @@
           const d = `M ${a.x} ${a.y} C ${cx} ${a.y}, ${cx} ${b.y}, ${b.x - 3} ${b.y}`;
           pathsHtml.push(`<path d="${d}" fill="none" stroke="#22d3ee" stroke-width="2.2" marker-end="url(#arrowCyan)" opacity="0.9" />`);
 
-          const wip = endBufs[edge.bufferId] ?? 0;
           const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-          const pillBg = wip > 0 ? '#451a03' : '#0f172a';
-          const pillBorder = wip > 0 ? '#f59e0b' : '#334155';
-          const textColor = wip > 0 ? '#fde68a' : '#67e8f9';
-          const labelText = edge.count > 0 ? `${edge.count}件 · W:${wip}` : `W:${wip}`;
-          pathsHtml.push(`<rect x="${mx - 28}" y="${my - 9}" width="56" height="18" rx="6" fill="${pillBg}" stroke="${pillBorder}" stroke-width="1" />`);
-          pathsHtml.push(`<text x="${mx}" y="${my + 3}" text-anchor="middle" fill="${textColor}" font-size="9" font-family="JetBrains Mono">${labelText}</text>`);
+          const labelText = edge.count > 0 ? `${edge.count}件` : `→`;
+          pathsHtml.push(`<rect x="${mx - 18}" y="${my - 9}" width="36" height="18" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1" />`);
+          pathsHtml.push(`<text x="${mx}" y="${my + 3}" text-anchor="middle" fill="#67e8f9" font-size="9" font-family="JetBrains Mono">${labelText}</text>`);
         }
       });
 
@@ -2029,15 +2031,14 @@
             }
           ];
         } else {
-          const bufKeys = Object.keys(b.bufAreas);
-          const listToPlot = bufKeys.length > 0 ? bufKeys : activeBuffers;
-          datasets = listToPlot.map((bufId, idx) => {
+          const bufKeys = b.stageBufferNames || Object.keys(b.bufAreas);
+          datasets = bufKeys.map((bufId, idx) => {
             const pal = STATION_PALETTE[(idx + 3) % STATION_PALETTE.length];
             return {
-              label: `${bufId} 緩衝區 (Buffer ${idx + 1}, 件)`,
+              label: `${bufId} 緩衝區 (Stage Buffer ${idx + 1}, 件)`,
               data: b.steps.map(s => ({ x: s.elapsedSec, y: s.bufSnapshot[bufId] ?? 0, meta: s })),
               borderColor: pal.border, backgroundColor: pal.bg, borderWidth: 2.2,
-              stepped: 'after', fill: listToPlot.length <= 3, pointRadius: 3, pointBackgroundColor: pal.border
+              stepped: 'after', fill: bufKeys.length <= 3, pointRadius: 3, pointBackgroundColor: pal.border
             };
           });
         }
@@ -2275,7 +2276,7 @@
       productIds.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
       document.getElementById('productCountBadge').textContent = `${productIds.length} 件追蹤`;
-      const finalSt = activeStations[activeStations.length - 1];
+      const exitStations = currentTopoGraph ? currentTopoGraph.exitStations : [activeStations[activeStations.length - 1]];
 
       document.getElementById('productFlowTableBody').innerHTML = productIds.map(pid => {
         const pEvents = events.filter(e => e.product_id === pid);
@@ -2294,12 +2295,12 @@
 
         const totalWaitStr = segmentWaits.length > 0 ? `${totalWait.toFixed(2)}s` : '-';
         const waitClass = hasNegWait ? 'text-rose-400 font-bold' : (totalWait > 20 ? 'text-amber-300 font-bold' : 'text-cyan-300');
-        const visitedFinal = pEvents.some(e => normalizeStationId(e.station_id) === finalSt);
+        const visitedFinal = pEvents.some(e => exitStations.includes(normalizeStationId(e.station_id)));
 
         let noteHtml = '<span class="text-emerald-300 font-sans">正常完成流轉</span>';
         let rowBg = 'hover:bg-slate-800/40';
-        if (hasNegWait) { noteHtml = '<span class="text-rose-300 font-sans font-semibold">⚠ 重疊／逆序致負等待</span>'; rowBg = 'bg-rose-950/15 hover:bg-rose-950/25'; }
-        else if (!visitedFinal) { noteHtml = `<span class="text-amber-300 font-sans font-semibold">⚠ 未達終點 ${finalSt} 滯留件</span>`; rowBg = 'bg-amber-950/15 hover:bg-amber-950/25'; }
+        if (hasNegWait) { noteHtml = '<span class="text-rose-300 font-sans font-semibold">⚠ 平行重疊／負等待</span>'; rowBg = 'bg-rose-950/15 hover:bg-rose-950/25'; }
+        else if (!visitedFinal) { noteHtml = `<span class="text-amber-300 font-sans font-semibold">⚠ 未達終點 ${exitStations.join('/')} 滯留件</span>`; rowBg = 'bg-amber-950/15 hover:bg-amber-950/25'; }
 
         return `
           <tr class="${rowBg}">
@@ -2411,7 +2412,7 @@
     function renderDiagnosticsModule(anomalies, bottleneckId, fastestId, topoGraph) {
       const container = document.getElementById('diagnosticsCardsContainer');
       const cards = [];
-      const finalSt = activeStations[activeStations.length - 1];
+      const finalSt = topoGraph.exitStations.join(' / ');
 
       if (anomalies.reverseProducts.length > 0) {
         cards.push(`
@@ -2424,8 +2425,8 @@
               <span class="text-xs font-mono text-purple-300">${anomalies.reverseProducts.join(', ')}</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>證據數據：</strong>產品 <span class="font-mono text-purple-300">${anomalies.reverseProducts.join('、')}</span> 在拓撲中形成回流虛線（由下游返回上游工站），可能為現場重工或補刷。<br>
-              <strong class="text-cyan-300">建議：</strong>可透過上方非線性拓撲圖的紫色虛線直接檢視回流頻次，並確認是否屬預期重工流程。
+              <strong>證據數據：</strong>產品 <span class="font-mono text-purple-300">${anomalies.reverseProducts.join('、')}</span> 在拓撲中形成回流虛線（由下游階段返回上游階段），可能為現場重工或補刷。<br>
+              <strong class="text-cyan-300">建議：</strong>可透過上方非線性拓撲圖的紫色虛線直接檢視回流頻次。
             </p>
           </div>
         `);
@@ -2440,7 +2441,7 @@
               <span class="text-xs font-mono text-emerald-400">回流事件 = 0 筆</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>證據數據：</strong><span class="font-mono text-white">${activeGroup.group_id}</span> 所有追蹤件皆沿順向（或平行階段）路徑流轉，共偵測到 <span class="font-mono text-cyan-300">${topoGraph.uniquePaths.length}</span> 種路由組合。<br>
+              <strong>證據數據：</strong><span class="font-mono text-white">${activeGroup.group_id}</span> 所有追蹤件皆依階段順序流轉，共偵測到 <span class="font-mono text-cyan-300">${topoGraph.uniquePaths.length}</span> 種路由組合。<br>
               <strong class="text-cyan-300">持續精進：</strong>維持標準作業節拍，關注瓶頸站 <span class="font-mono">${bottleneckId}</span> 的工時波動。
             </p>
           </div>
@@ -2510,7 +2511,7 @@
             <span class="text-xs font-mono text-cyan-400">WIP=9999 (${anomalies.wip9999Count}筆)</span>
           </div>
           <p class="text-xs text-slate-300 leading-relaxed">
-            <strong>證據數據：</strong><span class="font-mono">ta1_events</span> 首站 <span class="font-mono">wip_before_start</span> 填入 <span class="font-mono text-rose-300">9999</span> 佔位碼共 <span class="font-mono text-white">${anomalies.wip9999Count}</span> 筆；看板已啟用「平行階段拓撲設定」與「無限 Buffer Event 重建」。<br>
+            <strong>證據數據：</strong><span class="font-mono">ta1_events</span> 首站 <span class="font-mono">wip_before_start</span> 填入 <span class="font-mono text-rose-300">9999</span> 佔位碼共 <span class="font-mono text-white">${anomalies.wip9999Count}</span> 筆；無限 Buffer 時間軸已同步對齊階段拓撲配置。<br>
             <strong class="text-cyan-300">改善對策：</strong>將起點站初始 WIP 規範為 <span class="font-mono">NULL</span> 避免統計污染。
           </p>
         </div>
@@ -2617,7 +2618,7 @@
         if (!parsed.groups && Array.isArray(parsed.ta1_events)) {
           const gid = parsed.metadata?.group_id || parsed.ta1_events[0]?.group_id || 'GROUP';
           currentDb = {
-            relay_schema_version: parsed.metadata?.relay_schema_version || '3.8',
+            relay_schema_version: parsed.metadata?.relay_schema_version || '3.9',
             groups: {
               [gid]: {
                 group_id: gid, base_group_id: gid,
@@ -2682,11 +2683,10 @@
     });
 
     window.addEventListener('resize', () => {
-      if (activeGroup && activeStations.length) {
-        const topoGraph = buildTopologyGraph(activeGroup, activeStations);
+      if (activeGroup && activeStations.length && currentTopoGraph) {
         const batchKeys = Object.keys(computedBatchAnalytics);
         const activeBatch = computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[batchKeys[0]];
-        drawTopologySvgEdges(topoGraph, activeBatch ? activeBatch.endBufState : {});
+        drawTopologySvgEdges(currentTopoGraph, activeBatch ? activeBatch.endBufState : {});
       }
     });
   </script>
