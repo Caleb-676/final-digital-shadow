@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>產線雲端 Digital Shadow 與基準績效診斷看板</title>
+  <title>產線雲端 Digital Shadow 與基準績效診斷看板 v3.3</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js -->
@@ -156,9 +156,9 @@
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                 Supabase 自動同步中 (3s)
               </span>
-              <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.1 Multi-Station</span>
+              <span id="metaSchemaVersion" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v3.3 Event-Rebuild</span>
             </div>
-            <p id="dashboardSubtitle" class="text-xs text-slate-400 mt-0.5">即時串接 Supabase 五張資料表 ‧ 動態工作站拓撲 ‧ 時間加權 WIP ‧ Little's Law 與跨組基準診斷</p>
+            <p id="dashboardSubtitle" class="text-xs text-slate-400 mt-0.5">即時串接 Supabase 五張資料表 ‧ 無限 Buffer 歷史 Event 重建 ‧ 時間加權 WIP 與跨組基準診斷</p>
           </div>
         </div>
 
@@ -198,7 +198,7 @@
           </button>
 
           <!-- Download JSON Snapshot Button -->
-          <button onclick="downloadCurrentJson()" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="下載目前篩選條件之 v3.0 JSON 檔案">
+          <button onclick="downloadCurrentJson()" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="下載目前篩選條件之 v3.3 JSON 檔案">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
             匯出 JSON
           </button>
@@ -287,23 +287,79 @@
 
       <!-- Dynamic Visual Pipeline Flow Diagram (Supports 3, 7, or N stations) -->
       <div class="glass-card rounded-2xl p-5 sm:p-6 overflow-x-auto">
-        <div id="dynamicTopologyContainer" class="flex items-center gap-2.5 min-w-max pb-1">
-          <!-- Dynamically rendered based on active group's stations -->
-        </div>
+        <div id="dynamicTopologyContainer" class="flex items-center gap-2.5 min-w-max pb-1"></div>
       </div>
     </section>
 
-    <!-- 模組二：各工作站即時 WIP 加總與獨立 WIP 時序圖 + 站間緩衝區時序分析 -->
+    <!-- 模組二：WIP / Starved 時間軸分析（無限 Buffer）與各工作站獨立 WIP 時序圖 -->
     <section class="space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
           <span class="w-2.5 h-6 rounded-full bg-amber-400"></span>
-          <h2 class="text-lg font-bold text-white">模組二、 各工作站 WIP 加總、獨立工作站時序與緩衝區分析（Station & Buffer WIP）</h2>
+          <h2 class="text-lg font-bold text-white">模組二、 WIP / Starved 時間軸分析（無限 Buffer）與各工作站 WIP 時序圖</h2>
         </div>
         <div id="batchSwitcherContainer" class="inline-flex flex-wrap rounded-xl bg-slate-950 p-1 border border-slate-800 self-start"></div>
       </div>
 
-      <!-- 2.1 全工作站當下 WIP 加總階梯時序圖 + 動態各工作站獨立 WIP 時序圖 -->
+      <!-- 2.1 站間緩衝區（無限 Buffer）KPI 摘要卡（完全對齊老師系統：平均站間 WIP + 全線最高同時 WIP + 累計缺料時間） -->
+      <div id="timeWeightedWipCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <div class="glass-card rounded-2xl p-5 sm:p-6 border border-emerald-500/30">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold">INFINITE BUFFER (REBUILT FROM EVENT)</span>
+              <h3 id="wipChartTitle" class="text-sm font-bold text-white">WIP 階梯圖：全線合計（無限 Buffer / 由歷史 Event 重建）</h3>
+            </div>
+            <p id="wipChartSubtitle" class="text-xs text-slate-400 mt-1">
+              由歷史加工紀錄 (<span class="font-mono text-cyan-300">ta1_events</span>) 依無限 Buffer 規則重建時間軸（含期初備料 <span class="font-mono">INIT</span>、上游完工 <span class="text-emerald-300">+1</span>、下游開工 <span class="text-rose-300">-1</span>），紅點標記全線最高同時 WIP 峰值。
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 self-start">
+            <select id="bufferChartViewMode" onchange="renderWipStepChart()" class="bg-slate-900 border border-slate-700 text-cyan-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-cyan-500">
+              <option value="TOTAL" selected>WIP 階梯圖：全線合計（對齊老師圖表）</option>
+              <option value="SPLIT">WIP 階梯圖：各站間 Buffer 分開顯示</option>
+            </select>
+            <button onclick="toggleWipCalcTable()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+              <span id="toggleWipTableLabel">展開逐筆組·秒計算明細表</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto pb-2">
+          <div id="wipChartInnerBox" class="relative h-72 sm:h-80 w-full">
+            <canvas id="wipTimelineChart"></canvas>
+          </div>
+        </div>
+
+        <div id="wipCalcTableWrapper" class="hidden mt-5 pt-4 border-t border-slate-800">
+          <div class="flex items-center justify-between mb-2.5">
+            <h4 class="text-xs font-bold text-cyan-300">無限 Buffer 逐筆事件與時間加權積分（件·秒）計算表</h4>
+            <span class="text-[11px] font-mono text-slate-400">區間面積 = 區間 WIP × 持續時間 (Δt)</span>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-800 max-h-80">
+            <table class="w-full text-left border-collapse text-xs font-mono">
+              <thead class="sticky top-0 bg-slate-900 text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="py-2.5 px-3">場次</th>
+                  <th class="py-2.5 px-3">事件時鐘</th>
+                  <th class="py-2.5 px-3 text-right">累計秒數 (s)</th>
+                  <th class="py-2.5 px-3">觸發事件</th>
+                  <th class="py-2.5 px-3">目標緩衝區</th>
+                  <th class="py-2.5 px-3 text-right">變更前→後 WIP</th>
+                  <th class="py-2.5 px-3 text-right">全線合計 WIP</th>
+                  <th class="py-2.5 px-3 text-right">區間 Δt (s)</th>
+                  <th class="py-2.5 px-3 text-right">區間 件·秒</th>
+                </tr>
+              </thead>
+              <tbody id="wipCalcTableBody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2.2 全工作站當下加工 WIP 加總階梯時序圖 + 動態各工作站獨立 WIP 時序圖 (ST01..ST07) -->
       <div class="glass-card rounded-2xl p-5 sm:p-6 border border-purple-500/30 space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
@@ -312,7 +368,7 @@
               <h3 id="stationWipChartTitle" class="text-sm font-bold text-white">全工作站當下加工 WIP 加總時序圖</h3>
             </div>
             <p id="stationWipSubtitle" class="text-xs text-slate-400 mt-1">
-              依據該組別所有工作站（如 G03 為 ST01～ST07 共 7 站）的進站開工（<span class="text-emerald-300">+1</span>）與出站完工（<span class="text-rose-300">-1</span>）時間戳精準重建，呈現任一秒全產線正在加工的總在製品數與各站獨立波形。
+              依據該組別所有工作站（G03 為 ST01～ST07 共 7 站）的進站開工（<span class="text-emerald-300">+1</span>）與出站完工（<span class="text-rose-300">-1</span>）時間戳重建，呈現任一秒各工站正在加工的在製品數。
             </p>
           </div>
           <div id="stationWipSummaryBadges" class="flex flex-wrap gap-2 font-mono text-[11px]"></div>
@@ -320,7 +376,7 @@
 
         <!-- 全工作站加總主圖 -->
         <div>
-          <div id="stationTotalWipLabel" class="text-xs font-semibold text-purple-300 mb-2">① 所有工作站當下 WIP 加總（X 軸：時間 / Y 軸：全站加總 WIP 數量）</div>
+          <div id="stationTotalWipLabel" class="text-xs font-semibold text-purple-300 mb-2">① 所有工作站當下加工 WIP 加總（X 軸：時間 / Y 軸：全站加總 WIP 數量）</div>
           <div class="overflow-x-auto pb-2">
             <div id="stationTotalWipInnerBox" class="relative h-64 sm:h-72 w-full">
               <canvas id="stationTotalWipChart"></canvas>
@@ -334,58 +390,7 @@
             <div id="individualStationsTitle" class="text-xs font-semibold text-slate-300">② 各工作站獨立 WIP 時序圖（X 軸：累計秒數 Time / Y 軸：該站當下 WIP 數量）</div>
             <span id="individualStationsCountTag" class="text-[11px] font-mono text-cyan-300">共 - 個工作站</span>
           </div>
-          <div id="individualStationChartsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            <!-- Dynamically populated per station (e.g., 7 cards for G03, 3 cards for G01) -->
-          </div>
-        </div>
-      </div>
-
-      <!-- 2.2 站間緩衝區在製品階梯時序圖 -->
-      <div id="timeWeightedWipCards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
-
-      <div class="glass-card rounded-2xl p-5 sm:p-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <div>
-            <h3 id="wipChartTitle" class="text-sm font-bold text-white">站間緩衝區在製品階梯時序圖（累計秒數 Elapsed Seconds）</h3>
-            <p class="text-xs text-slate-400">
-              時間加權公式：<span class="font-mono text-cyan-300">時間加權平均 WIP = Σ(WIP_i × Δt_i) / Makespan</span>；含 <span class="font-mono">INIT</span> 初始備料 <span class="text-emerald-300">+1</span>、<span class="font-mono">FINISH_PRODUCE</span> <span class="text-emerald-300">+1</span>、<span class="font-mono">START_CONSUME</span> <span class="text-rose-300">-1</span>
-            </p>
-          </div>
-          <button onclick="toggleWipCalcTable()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 self-start transition cursor-pointer">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-            <span id="toggleWipTableLabel">展開逐筆組·秒計算明細表</span>
-          </button>
-        </div>
-
-        <div class="overflow-x-auto pb-2">
-          <div id="wipChartInnerBox" class="relative h-72 sm:h-80 w-full">
-            <canvas id="wipTimelineChart"></canvas>
-          </div>
-        </div>
-
-        <div id="wipCalcTableWrapper" class="hidden mt-5 pt-4 border-t border-slate-800">
-          <div class="flex items-center justify-between mb-2.5">
-            <h4 class="text-xs font-bold text-cyan-300">TA5 站間緩衝區逐筆事件與時間加權積分（組·秒）計算表</h4>
-            <span class="text-[11px] font-mono text-slate-400">區間面積 = 區間 WIP × 持續時間 (Δt)</span>
-          </div>
-          <div class="overflow-x-auto rounded-xl border border-slate-800 max-h-80">
-            <table class="w-full text-left border-collapse text-xs font-mono">
-              <thead class="sticky top-0 bg-slate-900 text-slate-400 border-b border-slate-800">
-                <tr>
-                  <th class="py-2.5 px-3">場次</th>
-                  <th class="py-2.5 px-3">事件時鐘</th>
-                  <th class="py-2.5 px-3 text-right">累計秒數 (s)</th>
-                  <th class="py-2.5 px-3">事件類型</th>
-                  <th class="py-2.5 px-3">目標緩衝區</th>
-                  <th class="py-2.5 px-3 text-right">變更前→後 WIP</th>
-                  <th class="py-2.5 px-3 text-right">全站緩衝總 WIP</th>
-                  <th class="py-2.5 px-3 text-right">區間 Δt (s)</th>
-                  <th class="py-2.5 px-3 text-right">總緩衝 組·秒</th>
-                </tr>
-              </thead>
-              <tbody id="wipCalcTableBody" class="divide-y divide-slate-800/70"></tbody>
-            </table>
-          </div>
+          <div id="individualStationChartsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
         </div>
       </div>
     </section>
@@ -440,9 +445,7 @@
             <h3 class="text-base font-bold text-white">調整各工站目標平均工時</h3>
             <p class="text-xs text-slate-400 mt-1">自動依當前組別工站數量產生滑桿，即時計算系統瓶頸節拍、產線平衡率、UPH 產能與單批（10組產出）預期縮短秒數。</p>
 
-            <div id="dynamicSimulatorSliders" class="mt-3 space-y-2.5 max-h-72 overflow-y-auto pr-1">
-              <!-- Dynamically rendered sliders for ST01..STn -->
-            </div>
+            <div id="dynamicSimulatorSliders" class="mt-3 space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
           </div>
 
           <div class="mt-3 pt-3 border-t border-slate-800">
@@ -582,7 +585,7 @@
   </main>
 
   <footer class="border-t border-slate-800/80 mt-10 py-5 text-center text-xs text-slate-500">
-    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ v3.1 動態多工站即時連線版
+    Industrial Engineering & Lean Manufacturing Cloud Digital Shadow System ‧ v3.3 無限 Buffer Event 重建版
   </footer>
 
   <!-- Embedded Supabase Connector & Dynamic Multi-Station Dashboard Engine -->
@@ -595,7 +598,6 @@
       SUPABASE_KEY: "sb_publishable_DeHuWKMzk_smJiNPn4XJfw_-q0MiP-s",
     };
 
-    // Normalize station IDs: "ST1" -> "ST01", "st07" -> "ST07", "S3" -> "ST03"
     function normalizeStationId(raw) {
       const s = String(raw ?? "").trim().toUpperCase();
       const m = s.match(/^(?:ST|S)?0*(\d+)$/);
@@ -708,7 +710,7 @@
         );
         const output = {
           metadata: {
-            relay_schema_version: "3.1",
+            relay_schema_version: "3.3",
             timezone: "Asia/Taipei",
             group_id: groups === null ? "ALL" : groups.size === 1 ? [...groups][0] : "MULTI",
             round,
@@ -775,7 +777,6 @@
       }
     };
 
-    // Explicitly define station counts per group (G03 = 7 stations, etc.)
     const GROUP_STATION_PRESETS = {
       G03: 7
     };
@@ -822,14 +823,12 @@
         }
       };
 
-      // 1. From ta3_station_flow
       (group.ta3_station_flow || []).forEach(r => {
         addIfValidStation(r.station_id);
         addIfValidStation(r.from_station);
         addIfValidStation(r.to_station);
       });
 
-      // 2. From ta4_production_run.flow_snapshot
       (group.ta4_production_run || []).forEach(run => {
         const snap = run.flow_snapshot;
         if (Array.isArray(snap)) {
@@ -848,7 +847,6 @@
         }
       });
 
-      // 3. From ta1_events & ta2_station_wip
       (group.ta1_events || []).forEach(e => addIfValidStation(e.station_id));
       (group.ta2_station_wip || []).forEach(w => {
         if (String(w.station_id || '').toUpperCase() !== 'GROUP_MODE') {
@@ -856,15 +854,13 @@
         }
       });
 
-      // 4. From ta5_wip_timeline buffer_id (e.g. ST06_ST07 -> ST06, ST07)
       (group.ta5_wip_timeline || []).forEach(t => {
         if (t.buffer_id && String(t.buffer_id).includes('_')) {
           String(t.buffer_id).split('_').forEach(part => addIfValidStation(part));
         }
       });
 
-      // 5. Enforce group preset (G03 -> 7 stations ST01..ST07) or highest observed station number
-      const rawGid = String(baseGroupId || group.base_group_id || group.group_id || '').trim().toUpperCase();
+      const rawGid = String(baseGroupId || group.base_group_id || group.group_id || selectedCloudGroupId || '').trim().toUpperCase();
       const matchedPrefix = rawGid.match(/^G\d+/)?.[0] || rawGid;
       const presetCount = GROUP_STATION_PRESETS[matchedPrefix] || 3;
 
@@ -1010,7 +1006,7 @@
       const displayTitlePrefix = selectedCloudRound === 'ALL' ? gid : `${gid}-${selectedCloudRound.replace('TEST', 'T')}`;
 
       currentDb = {
-        relay_schema_version: '3.1',
+        relay_schema_version: '3.3',
         groups: {
           [gid]: {
             group_id: displayTitlePrefix,
@@ -1132,8 +1128,80 @@
     }
 
     // =========================================================================
-    // 6. DYNAMIC N-STATION ACTIVE WIP & BUFFER TIME-WEIGHTED ANALYTICS ENGINE
+    // 6. INFINITE BUFFER REBUILDER (EXACT MATCH WITH TEACHER'S ALGORITHM)
     // =========================================================================
+    function rebuildInfiniteBufferFromEvents(matchedEvents, runStartMs, runEndMs, stationList, bufferList) {
+      const stationIdxMap = {};
+      stationList.forEach((st, i) => { stationIdxMap[st] = i; });
+      const finalStationIdx = stationList.length - 1;
+
+      const sortedEvs = [...matchedEvents].sort((a, b) => {
+        const dt = new Date(a.start_time) - new Date(b.start_time);
+        return dt !== 0 ? dt : (Number(a.id) - Number(b.id));
+      });
+
+      // 偵測期初備料 (若某產品首筆紀錄在 ST02 或更下游開工，則期初已存在於其上游 Buffer 中)
+      const firstStationByProduct = {};
+      sortedEvs.forEach(ev => {
+        const pid = ev.product_id;
+        const st = normalizeStationId(ev.station_id);
+        if (!(pid in firstStationByProduct) && st in stationIdxMap) {
+          firstStationByProduct[pid] = stationIdxMap[st];
+        }
+      });
+
+      const initBufferCounts = {};
+      bufferList.forEach(b => { initBufferCounts[b] = 0; });
+      Object.values(firstStationByProduct).forEach(stIdx => {
+        if (stIdx > 0 && stIdx - 1 < bufferList.length) {
+          const upBuf = bufferList[stIdx - 1];
+          initBufferCounts[upBuf] = (initBufferCounts[upBuf] || 0) + 1;
+        }
+      });
+
+      // 從每筆加工紀錄產生無限 Buffer 進出事件:
+      // 1) 上游站完工 (finish_time) -> 放進下游緩衝區 (+1)
+      // 2) 下游站開工 (start_time) -> 從上游緩衝區取走 (-1)
+      const rawTransitions = [];
+      sortedEvs.forEach(ev => {
+        const st = normalizeStationId(ev.station_id);
+        const stIdx = stationIdxMap[st];
+        if (stIdx === undefined) return;
+
+        const sMs = new Date(ev.start_time).getTime();
+        const fMs = ev.finish_time ? new Date(ev.finish_time).getTime() : NaN;
+
+        // 消耗上游 Buffer (-1)
+        if (stIdx > 0 && !isNaN(sMs)) {
+          const upBuf = bufferList[stIdx - 1];
+          rawTransitions.push({
+            timeMs: Math.max(runStartMs, Math.min(runEndMs, sMs)),
+            delta: -1,
+            bufferId: upBuf,
+            eventType: `START_CONSUME (${st} 開工)`,
+            clock: formatClock(ev.start_time, ev.start_clock)
+          });
+        }
+
+        // 產出至下游 Buffer (+1)
+        if (stIdx < finalStationIdx && !isNaN(fMs)) {
+          const downBuf = bufferList[stIdx];
+          rawTransitions.push({
+            timeMs: Math.max(runStartMs, Math.min(runEndMs, fMs)),
+            delta: 1,
+            bufferId: downBuf,
+            eventType: `FINISH_PRODUCE (${st} 完工)`,
+            clock: formatClock(ev.finish_time, ev.finish_clock)
+          });
+        }
+      });
+
+      // 關鍵排序：同一時間點先執行 +1 (delta = +1) 再執行 -1 (delta = -1)，完整保留峰值 (例如 6 件)
+      rawTransitions.sort((a, b) => (a.timeMs - b.timeMs) || (b.delta - a.delta));
+
+      return { initBufferCounts, rawTransitions };
+    }
+
     function buildActiveStationWipSeries(runEvents, baseStartMs, baseEndMs, stationList) {
       const transitions = [];
       runEvents.forEach(ev => {
@@ -1184,8 +1252,7 @@
       const endSec = Number(((baseEndMs - baseStartMs) / 1000).toFixed(3));
       const lastPt = points[points.length - 1];
       if (endSec > lastPt.elapsedSec) {
-        const tailPt = { ...lastPt, elapsedSec: endSec };
-        points.push(tailPt);
+        points.push({ ...lastPt, elapsedSec: endSec });
       }
 
       const areas = {};
@@ -1220,7 +1287,6 @@
       const runs = [...(group.ta4_production_run || [])].sort(
         (a, b) => new Date(a.started_at) - new Date(b.started_at)
       );
-      const timeline = group.ta5_wip_timeline || [];
       const events = group.ta1_events || [];
       const results = {};
 
@@ -1243,32 +1309,20 @@
         const runEndMs = new Date(run.ended_at).getTime();
         const makespanSec = Math.max(0, Number(((runEndMs - runStartMs) / 1000).toFixed(3)));
 
-        // 嚴格依照事件時間與資料庫寫入順序 (id.asc) 排序，保留瞬間 +1 後 -1 的峰值
-        const runEvents = timeline
-          .filter(t => t.flow_key === fKey || t.run_id === run.id)
-          .sort((a, b) => {
-            const dt = new Date(a.event_time) - new Date(b.event_time);
-            return dt !== 0 ? dt : (Number(a.id) - Number(b.id));
-          });
+        const matchedTa1Events = events.filter(e => {
+          if (run.id !== 'VIRTUAL-RUN' && e.run_id) return e.run_id === run.id;
+          const sMs = new Date(e.start_time).getTime();
+          return sMs >= runStartMs - 1000 && sMs <= runEndMs + 1000;
+        });
 
-        const bufState = {};
+        // 由歷史 Event 重建無限 Buffer WIP 時間軸（與老師系統演算法完全一致）
+        const rebuilt = rebuildInfiniteBufferFromEvents(matchedTa1Events, runStartMs, runEndMs, activeStations, activeBuffers);
+        const bufState = { ...rebuilt.initBufferCounts };
         const bufAreas = {};
         const bufZeroTime = {};
         activeBuffers.forEach(b => {
-          bufState[b] = 0;
           bufAreas[b] = 0;
           bufZeroTime[b] = 0;
-        });
-
-        const initEvents = runEvents.filter(e => e.event_type === 'INIT');
-        initEvents.forEach(ie => {
-          if (ie.buffer_id) {
-            bufState[ie.buffer_id] = Number(ie.wip_after || 0);
-            if (!(ie.buffer_id in bufAreas)) {
-              bufAreas[ie.buffer_id] = 0;
-              bufZeroTime[ie.buffer_id] = 0;
-            }
-          }
         });
 
         const getSumBufWip = () => Object.values(bufState).reduce((s, v) => s + v, 0);
@@ -1276,13 +1330,17 @@
         const steps = [];
         let prevTimeMs = runStartMs;
         let maxTotalBufWip = getSumBufWip();
+        let totalStarvedSec = 0;
+        let starvedCount = 0;
+
+        const initActiveBufs = Object.entries(bufState).filter(([, v]) => v > 0).map(([k, v]) => `${k}(${v})`);
 
         steps.push({
           flowKey: fKey,
           clock: formatClock(run.started_at),
           elapsedSec: 0,
-          eventType: initEvents.length > 0 ? 'RUN_START (含 INIT)' : 'RUN_START',
-          bufferId: initEvents.length > 0 ? initEvents.map(e => e.buffer_id).join(', ') : '-',
+          eventType: initActiveBufs.length > 0 ? 'RUN_START (含期初 INIT)' : 'RUN_START',
+          bufferId: initActiveBufs.length > 0 ? initActiveBufs.join(', ') : '-',
           changeStr: '-',
           bufSnapshot: { ...bufState },
           totalWip: getSumBufWip(),
@@ -1290,10 +1348,8 @@
           areaTotal: 0
         });
 
-        const activeEvents = runEvents.filter(e => e.event_type !== 'INIT');
-        activeEvents.forEach(ev => {
-          const evMs = Math.max(runStartMs, Math.min(runEndMs, new Date(ev.event_time).getTime()));
-          const dt = (evMs - prevTimeMs) / 1000;
+        rebuilt.rawTransitions.forEach(tr => {
+          const dt = Math.max(0, (tr.timeMs - prevTimeMs) / 1000);
 
           let stepAreaSum = 0;
           Object.keys(bufState).forEach(bKey => {
@@ -1305,14 +1361,18 @@
             }
           });
 
+          if (getSumBufWip() === 0 && dt > 0) {
+            totalStarvedSec += dt;
+            starvedCount++;
+          }
+
           const lastStep = steps[steps.length - 1];
           lastStep.dtSec = Number(dt.toFixed(3));
           lastStep.areaTotal = Number(stepAreaSum.toFixed(2));
 
-          const prevVal = ev.buffer_id ? (bufState[ev.buffer_id] ?? 0) : 0;
-          if (ev.buffer_id) {
-            bufState[ev.buffer_id] = Number(ev.wip_after || 0);
-          }
+          const prevVal = bufState[tr.bufferId] ?? 0;
+          const nextVal = Math.max(0, prevVal + tr.delta);
+          bufState[tr.bufferId] = nextVal;
 
           const currentTotal = getSumBufWip();
           if (currentTotal > maxTotalBufWip) {
@@ -1321,18 +1381,18 @@
 
           steps.push({
             flowKey: fKey,
-            clock: formatClock(ev.event_time, ev.event_clock),
-            elapsedSec: Number(((evMs - runStartMs) / 1000).toFixed(3)),
-            eventType: ev.event_type,
-            bufferId: ev.buffer_id || '-',
-            changeStr: ev.buffer_id ? `${prevVal} → ${ev.wip_after}` : '-',
+            clock: tr.clock,
+            elapsedSec: Number(((tr.timeMs - runStartMs) / 1000).toFixed(3)),
+            eventType: tr.eventType,
+            bufferId: tr.bufferId,
+            changeStr: `${prevVal} → ${nextVal}`,
             bufSnapshot: { ...bufState },
             totalWip: currentTotal,
             dtSec: 0,
             areaTotal: 0
           });
 
-          prevTimeMs = evMs;
+          prevTimeMs = tr.timeMs;
         });
 
         const tailDt = Math.max(0, (runEndMs - prevTimeMs) / 1000);
@@ -1345,6 +1405,10 @@
             bufZeroTime[bKey] = (bufZeroTime[bKey] || 0) + tailDt;
           }
         });
+        if (getSumBufWip() === 0 && tailDt > 0) {
+          totalStarvedSec += tailDt;
+          starvedCount++;
+        }
 
         const lastStep = steps[steps.length - 1];
         lastStep.dtSec = Number(tailDt.toFixed(3));
@@ -1363,12 +1427,6 @@
           areaTotal: 0
         });
 
-        const matchedTa1Events = events.filter(e => {
-          if (run.id !== 'VIRTUAL-RUN' && e.run_id) return e.run_id === run.id;
-          const sMs = new Date(e.start_time).getTime();
-          return sMs >= runStartMs - 1000 && sMs <= runEndMs + 1000;
-        });
-
         const runFinishUnits = matchedTa1Events.filter(e => normalizeStationId(e.station_id) === lastStation).length;
         const stationActiveWip = buildActiveStationWipSeries(matchedTa1Events, runStartMs, runEndMs, activeStations);
 
@@ -1382,11 +1440,15 @@
           flowKey: fKey,
           runId: run.id,
           makespanSec,
+          eventRecordCount: matchedTa1Events.length,
+          wipEventCount: rebuilt.rawTransitions.length + initActiveBufs.length,
           bufAreas,
           bufZeroTime,
           endBufState: { ...bufState },
           avgTotalWip: Number(avgTotalWip.toFixed(3)),
           maxTotalBufWip,
+          totalStarvedSec: Number(totalStarvedSec.toFixed(1)),
+          avgStarvedSec: starvedCount > 0 ? Number((totalStarvedSec / starvedCount).toFixed(1)) : 0,
           outputUnits: runFinishUnits,
           systemCt: Number(systemCt.toFixed(2)),
           lambda: Number(lambda.toFixed(4)),
@@ -1463,14 +1525,13 @@
       const gKey = groupKeys[0];
       activeGroup = currentDb.groups[gKey];
 
-      // Dynamically determine stations & buffers for this group (e.g. G03 -> 7 stations ST01..ST07)
       const resolved = resolveGroupStations(activeGroup, activeGroup.base_group_id || selectedCloudGroupId);
       activeStations = resolved.stations;
       activeBuffers = resolved.buffers;
 
-      const schemaVer = currentDb.relay_schema_version || activeGroup.relay_schema_version || '3.1';
+      const schemaVer = currentDb.relay_schema_version || activeGroup.relay_schema_version || '3.3';
       document.getElementById('dashboardTitle').textContent = `${activeGroup.group_id} 產線雲端 Digital Shadow 與基準績效診斷看板`;
-      document.getElementById('dashboardSubtitle').textContent = `即時串接 Supabase 五張資料表 (${activeStations.join(' → ')}) ‧ 時間加權 WIP ‧ Little's Law 與跨組基準診斷`;
+      document.getElementById('dashboardSubtitle').textContent = `即時串接 Supabase 五張資料表 (${activeStations.join(' → ')}) ‧ 無限 Buffer 歷史 Event 重建 ‧ 時間加權 WIP 診斷`;
       document.getElementById('stationCountBadge').textContent = `工作站數量：${activeStations.length} 站 (${activeStations[0]}~${activeStations[activeStations.length - 1]})`;
       document.getElementById('metaSchemaVersion').textContent = `v${schemaVer} (${activeStations.length}站模式)`;
       document.getElementById('metaExportedAt').textContent = formatDateTime(activeGroup.exported_at).slice(0, 19);
@@ -1529,18 +1590,15 @@
       const bottleneckId = nonZeroMeans.length > 0 ? nonZeroMeans[0].id : activeStations[0];
       const fastestId = nonZeroMeans.length > 0 ? nonZeroMeans[nonZeroMeans.length - 1].id : activeStations[activeStations.length - 1];
 
-      // Render Dynamic Visual Pipeline Topology
-      renderDynamicTopology(events, bottleneckId, fastestId, rawModeStr, lockCodeStr);
-
-      // Render Dynamic Simulator Sliders
-      renderDynamicSimulatorSliders();
-
-      // Compute Time-Weighted & Active Station Analytics
+      // Compute Time-Weighted & Rebuilt Infinite Buffer Analytics
       computedBatchAnalytics = computeTimeWeightedWipAnalytics(activeGroup);
       const batchKeys = Object.keys(computedBatchAnalytics);
       if (!batchKeys.includes(currentWipBatchMode) && currentWipBatchMode !== 'ALL') {
         currentWipBatchMode = batchKeys[0] || 'ALL';
       }
+
+      renderDynamicTopology(events, bottleneckId, fastestId, rawModeStr, lockCodeStr);
+      renderDynamicSimulatorSliders();
       renderBatchSwitcher(batchKeys);
 
       // Populate Module 5 Filters dynamically
@@ -1570,9 +1628,9 @@
 
     function renderDynamicTopology(events, bottleneckId, fastestId, rawModeStr, lockCodeStr) {
       const container = document.getElementById('dynamicTopologyContainer');
-      const timeline = [...(activeGroup.ta5_wip_timeline || [])].sort(
-        (a, b) => new Date(a.event_time) - new Date(b.event_time) || (Number(a.id) - Number(b.id))
-      );
+      const batchKeys = Object.keys(computedBatchAnalytics);
+      const activeBatch = computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[batchKeys[0]];
+      const endBufs = activeBatch ? activeBatch.endBufState : {};
 
       let html = `
         <div class="w-28 shrink-0 flex flex-col items-center justify-center p-3 rounded-xl bg-slate-900/90 border border-slate-700 text-center">
@@ -1633,9 +1691,7 @@
 
         if (idx < activeStations.length - 1) {
           const bufId = `${st}_${activeStations[idx + 1]}`;
-          const bufEvents = timeline.filter(t => t.buffer_id === bufId);
-          const lastBuf = bufEvents.length ? bufEvents[bufEvents.length - 1] : null;
-          const latestWip = lastBuf ? lastBuf.wip_after : 0;
+          const latestWip = endBufs[bufId] ?? 0;
           const bufCardClass = latestWip > 0
             ? 'w-full rounded-xl bg-amber-500/15 border-2 border-amber-500/70 p-2 text-center shadow-lg shadow-amber-500/10'
             : 'w-full rounded-xl bg-slate-800/90 border border-cyan-500/40 p-2 text-center';
@@ -1708,7 +1764,7 @@
     }
 
     // =========================================================================
-    // 9. MODULE 2 RENDERING (ACTIVE STATION WIP SUM & PER-STATION CHARTS)
+    // 9. MODULE 2 RENDERING (EXACT MATCH TO TEACHER'S INFINITE BUFFER CHART)
     // =========================================================================
     function renderBatchSwitcher(batchKeys) {
       const container = document.getElementById('batchSwitcherContainer');
@@ -1751,91 +1807,216 @@
       }
 
       if (currentWipBatchMode === 'ALL') {
-        document.getElementById('wipChartTitle').textContent = `全部場次對比（${keys.join(' vs. ')} 站間合計緩衝 WIP 階梯對照）`;
+        document.getElementById('wipChartTitle').textContent = `WIP 階梯圖：全部場次對比（${keys.join(' vs. ')} 無限 Buffer）`;
         cardsContainer.innerHTML = keys.map((k, idx) => {
           const b = computedBatchAnalytics[k];
-          const borderColors = ['border-cyan-500/35', 'border-amber-500/35', 'border-indigo-500/35'];
-          const titleColors = ['text-cyan-300', 'text-amber-300', 'text-indigo-300'];
+          const borderColors = ['border-cyan-500/35', 'border-amber-500/35', 'border-indigo-500/35', 'border-emerald-500/35'];
           return `
-            <div class="glass-card rounded-2xl p-4 border ${borderColors[idx % 3]}">
-              <div class="flex justify-between items-center mb-1.5">
-                <span class="text-xs font-bold ${titleColors[idx % 3]}">${b.flowKey} 整體站間平均 WIP</span>
-                <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono text-[10px] font-bold">最高峰值: ${b.maxTotalBufWip} 組</span>
+            <div class="glass-card rounded-2xl p-4 border ${borderColors[idx % 4]}">
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-xs font-bold text-slate-300">${b.flowKey} 平均站間 WIP</span>
+                <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono text-[10px] font-bold">最高: ${b.maxTotalBufWip} 件</span>
               </div>
-              <div class="text-2xl font-mono font-bold text-white">${b.avgTotalWip.toFixed(2)} <span class="text-xs font-normal text-slate-400">組</span></div>
-              <div class="mt-2 text-[11px] font-mono text-slate-300 flex justify-between border-t border-slate-800 pt-1.5">
-                <span>Makespan: ${b.makespanSec.toFixed(2)}s</span>
-                <span>終點產出: ${b.outputUnits} 組</span>
+              <div class="text-2xl font-mono font-bold text-white">${b.avgTotalWip.toFixed(2)} <span class="text-xs font-normal text-slate-400">件</span></div>
+              <div class="mt-2 text-[11px] font-mono text-slate-400 flex justify-between border-t border-slate-800 pt-1.5">
+                <span>WIP 事件 ${b.wipEventCount} 筆</span>
+                <span>加工 ${b.eventRecordCount} 筆</span>
               </div>
             </div>
           `;
         }).join('');
       } else {
         const b = computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[keys[0]];
-        document.getElementById('wipChartTitle').textContent = `${b.flowKey} 站間緩衝區在製品階梯時序圖（Makespan ${b.makespanSec.toFixed(3)}s）`;
-
-        const firstBuf = activeBuffers[0] || 'ST01_ST02';
-        const secondBuf = activeBuffers[1] || 'ST02_ST03';
-        const area1 = b.bufAreas[firstBuf] || 0;
-        const area2 = b.bufAreas[secondBuf] || 0;
-        const avg1 = b.makespanSec > 0 ? area1 / b.makespanSec : 0;
-        const avg2 = b.makespanSec > 0 ? area2 / b.makespanSec : 0;
-        const z1 = b.bufZeroTime[firstBuf] || 0;
-        const z2 = b.bufZeroTime[secondBuf] || 0;
-        const end1 = b.endBufState[firstBuf] || 0;
-        const end2 = b.endBufState[secondBuf] || 0;
+        document.getElementById('wipChartTitle').textContent = `WIP 階梯圖：全線合計（${b.flowKey} ‧ WIP 事件 ${b.wipEventCount} 筆 / 加工紀錄 ${b.eventRecordCount} 筆）`;
 
         cardsContainer.innerHTML = `
-          <div class="glass-card rounded-2xl p-4 border border-cyan-500/40">
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-xs font-bold text-cyan-300">${firstBuf} (Buffer 1) 時間加權平均 WIP</span>
-              <span class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono text-[10px]">累計 ${area1.toFixed(2)} 組·秒</span>
+          <div class="glass-card rounded-2xl p-4 border border-emerald-500/45">
+            <div class="text-xs text-slate-400 mb-1">平均站間 WIP（時間加權）</div>
+            <div class="flex items-baseline gap-1.5 my-1">
+              <span class="text-2xl sm:text-3xl font-mono font-bold text-white">${b.avgTotalWip.toFixed(2)}</span>
+              <span class="text-sm font-bold text-slate-300">件</span>
             </div>
-            <div class="flex items-baseline gap-2 my-1">
-              <span class="text-2xl font-mono font-bold text-white">${avg1.toFixed(3)}</span>
-              <span class="text-xs text-slate-400">組</span>
-            </div>
-            <div class="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-300 border-t border-slate-800 pt-2 mt-1">
-              <div>零水位缺料：<span class="text-rose-300 font-bold">${z1.toFixed(2)}s (${b.makespanSec > 0 ? ((z1 / b.makespanSec) * 100).toFixed(1) : '0.0'}%)</span></div>
-              <div class="text-right">結束水位：<span class="${end1 > 0 ? 'text-amber-300' : 'text-emerald-300'} font-bold">殘留 ${end1} 組</span></div>
-            </div>
+            <div class="text-[11px] font-mono text-emerald-300 mt-1">Makespan: ${b.makespanSec.toFixed(2)}s</div>
           </div>
 
-          <div class="glass-card rounded-2xl p-4 border border-amber-500/40">
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-xs font-bold text-amber-300">${secondBuf} (Buffer 2) 時間加權平均 WIP</span>
-              <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-mono text-[10px]">累計 ${area2.toFixed(2)} 組·秒</span>
+          <div class="glass-card rounded-2xl p-4 border border-rose-500/45">
+            <div class="text-xs text-slate-400 mb-1">全線最高同時 WIP</div>
+            <div class="flex items-baseline gap-1.5 my-1">
+              <span class="text-2xl sm:text-3xl font-mono font-bold text-rose-300">${b.maxTotalBufWip}</span>
+              <span class="text-sm font-bold text-slate-300">件</span>
             </div>
-            <div class="flex items-baseline gap-2 my-1">
-              <span class="text-2xl font-mono font-bold text-white">${avg2.toFixed(3)}</span>
-              <span class="text-xs text-slate-400">組</span>
-            </div>
-            <div class="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-300 border-t border-slate-800 pt-2 mt-1">
-              <div>零水位缺料：<span class="text-cyan-300 font-bold">${z2.toFixed(2)}s (${b.makespanSec > 0 ? ((z2 / b.makespanSec) * 100).toFixed(1) : '0.0'}%)</span></div>
-              <div class="text-right">結束水位：<span class="${end2 > 0 ? 'text-amber-300' : 'text-emerald-300'} font-bold">殘留 ${end2} 組</span></div>
-            </div>
+            <div class="text-[11px] font-mono text-slate-400 mt-1">圖上紅點標記峰值瞬間</div>
           </div>
 
-          <div class="glass-card rounded-2xl p-4 border border-indigo-500/40">
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-xs font-bold text-indigo-300">${b.flowKey} 全線緩衝區 WIP (無限 Buffer)</span>
-              <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono text-[10px] font-bold">最高同時峰值: ${b.maxTotalBufWip} 組</span>
+          <div class="glass-card rounded-2xl p-4 border border-amber-500/45">
+            <div class="text-xs text-slate-400 mb-1">全線緩衝零水位累計時間</div>
+            <div class="flex items-baseline gap-1.5 my-1">
+              <span class="text-2xl sm:text-3xl font-mono font-bold text-amber-300">${b.totalStarvedSec.toFixed(1)}</span>
+              <span class="text-sm font-bold text-slate-300">秒</span>
             </div>
-            <div class="flex items-baseline gap-2 my-1">
-              <span class="text-2xl font-mono font-bold text-indigo-300">${b.avgTotalWip.toFixed(2)}</span>
-              <span class="text-xs text-slate-400">組 (時間加權平均)</span>
+            <div class="text-[11px] font-mono text-slate-400 mt-1">平均每次零水位: ${b.avgStarvedSec.toFixed(1)} 秒</div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 border border-cyan-500/45">
+            <div class="text-xs text-slate-400 mb-1">終點站產出與系統節拍</div>
+            <div class="flex items-baseline gap-1.5 my-1">
+              <span class="text-2xl sm:text-3xl font-mono font-bold text-cyan-300">${b.outputUnits}</span>
+              <span class="text-sm font-bold text-slate-300">件</span>
             </div>
-            <div class="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-300 border-t border-slate-800 pt-2 mt-1">
-              <div>Makespan：<span class="text-white font-bold">${b.makespanSec.toFixed(2)}s</span></div>
-              <div class="text-right">終點產出：<span class="text-emerald-300 font-bold">${b.outputUnits} 組</span></div>
-            </div>
+            <div class="text-[11px] font-mono text-slate-400 mt-1">系統 CT: ${b.systemCt.toFixed(2)}s/件</div>
           </div>
         `;
       }
 
-      renderActiveStationWipCharts();
       renderWipStepChart();
       renderWipCalcDetailTable();
+      renderActiveStationWipCharts();
+    }
+
+    function renderWipStepChart() {
+      const ctx = document.getElementById('wipTimelineChart').getContext('2d');
+      if (wipChartInstance) wipChartInstance.destroy();
+
+      const keys = Object.keys(computedBatchAnalytics);
+      const viewMode = document.getElementById('bufferChartViewMode')?.value || 'TOTAL';
+      let datasets = [];
+      let maxMakespan = 0;
+
+      if (currentWipBatchMode === 'ALL') {
+        datasets = keys.map((k, idx) => {
+          const b = computedBatchAnalytics[k];
+          maxMakespan = Math.max(maxMakespan, b.makespanSec);
+          const pal = STATION_PALETTE[(idx + 2) % STATION_PALETTE.length];
+          return {
+            label: `${b.flowKey} 全線合計 WIP (峰值 ${b.maxTotalBufWip} 件)`,
+            data: b.steps.map(s => ({ x: s.elapsedSec, y: s.totalWip })),
+            borderColor: pal.border,
+            backgroundColor: pal.bg,
+            borderWidth: 2.5,
+            stepped: 'after',
+            fill: true,
+            pointRadius: (c) => (c.raw?.y === b.maxTotalBufWip && b.maxTotalBufWip > 0 ? 5.5 : 2.5),
+            pointBackgroundColor: (c) => (c.raw?.y === b.maxTotalBufWip && b.maxTotalBufWip > 0 ? '#ef4444' : pal.border)
+          };
+        });
+      } else {
+        const b = computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[keys[0]];
+        maxMakespan = b.makespanSec;
+
+        if (viewMode === 'TOTAL') {
+          datasets = [
+            {
+              label: `全線合計 WIP（平均 WIP: ${b.avgTotalWip.toFixed(2)} 件 ‧ 最高同時 WIP: ${b.maxTotalBufWip} 件）`,
+              data: b.steps.map(s => ({ x: s.elapsedSec, y: s.totalWip, meta: s })),
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.16)',
+              borderWidth: 2.5,
+              stepped: 'after',
+              fill: true,
+              pointRadius: (c) => (c.raw?.y === b.maxTotalBufWip && b.maxTotalBufWip > 0 ? 6.5 : 3),
+              pointBackgroundColor: (c) => (c.raw?.y === b.maxTotalBufWip && b.maxTotalBufWip > 0 ? '#ef4444' : '#10b981'),
+              pointBorderColor: (c) => (c.raw?.y === b.maxTotalBufWip && b.maxTotalBufWip > 0 ? '#ffffff' : '#10b981'),
+              pointBorderWidth: 1.5
+            },
+            {
+              label: `平均站間 WIP: ${b.avgTotalWip.toFixed(2)} 件`,
+              data: [
+                { x: 0, y: Number(b.avgTotalWip.toFixed(2)) },
+                { x: b.makespanSec, y: Number(b.avgTotalWip.toFixed(2)) }
+              ],
+              borderColor: '#f59e0b',
+              borderWidth: 2,
+              borderDash: [6, 6],
+              fill: false,
+              pointRadius: 0
+            }
+          ];
+        } else {
+          const bufKeys = Object.keys(b.bufAreas);
+          const listToPlot = bufKeys.length > 0 ? bufKeys : activeBuffers;
+          datasets = listToPlot.map((bufId, idx) => {
+            const pal = STATION_PALETTE[(idx + 3) % STATION_PALETTE.length];
+            return {
+              label: `${bufId} 緩衝區 (Buffer ${idx + 1}, 件)`,
+              data: b.steps.map(s => ({ x: s.elapsedSec, y: s.bufSnapshot[bufId] ?? 0, meta: s })),
+              borderColor: pal.border,
+              backgroundColor: pal.bg,
+              borderWidth: 2.2,
+              stepped: 'after',
+              fill: listToPlot.length <= 3,
+              pointRadius: 3,
+              pointBackgroundColor: pal.border
+            };
+          });
+        }
+      }
+
+      const innerBox = document.getElementById('wipChartInnerBox');
+      if (maxMakespan > 500) {
+        const targetWidth = Math.max(1100, Math.ceil(maxMakespan / 20) * 34);
+        innerBox.style.width = `${targetWidth}px`;
+      } else {
+        innerBox.style.width = '100%';
+      }
+
+      wipChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: { datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          interaction: { mode: 'nearest', axis: 'x', intersect: false },
+          plugins: {
+            legend: { labels: { color: '#cbd5e1', font: { family: 'Inter, Noto Sans TC', size: 11 } } },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.96)',
+              titleColor: '#f8fafc',
+              bodyColor: '#e2e8f0',
+              borderColor: '#334155',
+              borderWidth: 1,
+              callbacks: {
+                title: (items) => `累計時間：+${Number(items[0].parsed.x).toFixed(3)} 秒`,
+                afterBody: (items) => {
+                  const raw = items[0].raw;
+                  if (raw && raw.meta) {
+                    return [
+                      `事件時鐘：${raw.meta.clock}`,
+                      `觸發事件：${raw.meta.eventType} (${raw.meta.bufferId})`,
+                      `全線合計 WIP：${raw.meta.totalWip} 件`,
+                      `區間持續：${raw.meta.dtSec}s`
+                    ];
+                  }
+                  return '';
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: 'linear',
+              min: 0,
+              title: { display: true, text: '開工經過秒數 Elapsed Time (sec, 每格 20s)', color: '#94a3b8', font: { size: 11 } },
+              ticks: {
+                stepSize: 20,
+                autoSkip: false,
+                maxRotation: 45,
+                color: '#94a3b8',
+                font: { family: 'JetBrains Mono', size: 10 },
+                callback: (val) => `+${val}s`
+              },
+              grid: { color: 'rgba(51, 65, 85, 0.35)' }
+            },
+            y: {
+              min: 0,
+              suggestedMax: 6,
+              title: { display: true, text: '在製品數量 (WIP 件數)', color: '#94a3b8', font: { size: 11 } },
+              ticks: { stepSize: 1, color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 }, callback: (v) => `${v} 件` },
+              grid: { color: 'rgba(51, 65, 85, 0.35)' }
+            }
+          }
+        }
+      });
     }
 
     function renderActiveStationWipCharts() {
@@ -1848,12 +2029,12 @@
       const stationSumFormula = activeStations.join(' + ');
 
       document.getElementById('stationWipChartTitle').textContent = `${batch.flowKey} 全工作站當下加工 WIP 加總時序圖（${activeStations.length} 站加總）`;
-      document.getElementById('stationTotalWipLabel').textContent = `① 所有工作站當下 WIP 加總（Total Active Station WIP = ${stationSumFormula}）`;
+      document.getElementById('stationTotalWipLabel').textContent = `① 所有工作站當下加工 WIP 加總（Total Active Station WIP = ${stationSumFormula}）`;
       document.getElementById('individualStationsCountTag').textContent = `${selectedCloudGroupId} 共 ${activeStations.length} 個工作站 (${activeStations[0]}~${activeStations[activeStations.length - 1]})`;
 
       document.getElementById('stationWipSummaryBadges').innerHTML = `
-        <span class="px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-300 border border-purple-500/35">全站加總平均 WIP: ${sw.avgTotal} 組</span>
-        <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">站內同時加工峰值: ${sw.maxTotal} 組</span>
+        <span class="px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-300 border border-purple-500/35">站內平均加工 WIP: ${sw.avgTotal} 件</span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">站內同時加工峰值: ${sw.maxTotal} 件</span>
       `;
 
       const totalInnerBox = document.getElementById('stationTotalWipInnerBox');
@@ -1864,7 +2045,6 @@
         totalInnerBox.style.width = '100%';
       }
 
-      // 1. 全工作站加總主圖 (X = 時間, Y = 所有工作站加總 WIP)
       const totalCtx = document.getElementById('stationTotalWipChart').getContext('2d');
       if (stationTotalWipChartInstance) stationTotalWipChartInstance.destroy();
 
@@ -1872,7 +2052,7 @@
         type: 'line',
         data: {
           datasets: [{
-            label: `全工作站加總 WIP (${stationSumFormula})`,
+            label: `全工作站加總加工 WIP (${stationSumFormula})`,
             data: sw.points.map(p => ({ x: p.elapsedSec, y: p.total, meta: p })),
             borderColor: '#a855f7',
             backgroundColor: 'rgba(168, 85, 247, 0.18)',
@@ -1922,7 +2102,7 @@
             y: {
               min: 0,
               suggestedMax: Math.max(3, sw.maxTotal + 1),
-              title: { display: true, text: '加總 WIP 數量 (組)', color: '#94a3b8', font: { size: 11 } },
+              title: { display: true, text: '加總 WIP 數量 (件)', color: '#94a3b8', font: { size: 11 } },
               ticks: { stepSize: 1, color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 } },
               grid: { color: 'rgba(51, 65, 85, 0.35)' }
             }
@@ -1930,7 +2110,6 @@
         }
       });
 
-      // 2. 動態產生各工作站獨立圖表卡片 (例如 G03 會產生 ST01..ST07 共 7 張圖)
       Object.values(individualStationChartInstances).forEach(inst => inst && inst.destroy());
       individualStationChartInstances = {};
 
@@ -1943,7 +2122,7 @@
           <div class="p-3.5 rounded-xl bg-slate-900/85 border ${pal.cardBorder}">
             <div class="flex items-center justify-between mb-2">
               <span class="text-xs font-bold ${pal.text} font-mono">${st} 工作站 WIP</span>
-              <span class="text-[10px] font-mono text-slate-400">平均 ${avgSt} 組 (${utilPct}%)</span>
+              <span class="text-[10px] font-mono text-slate-400">平均 ${avgSt} 件 (${utilPct}%)</span>
             </div>
             <div class="relative h-44 w-full">
               <canvas id="stationChart_${st}"></canvas>
@@ -1982,7 +2161,7 @@
                 backgroundColor: 'rgba(15, 23, 42, 0.96)',
                 callbacks: {
                   title: (items) => `時間：${Number(items[0].parsed.x).toFixed(2)}s`,
-                  label: (item) => `${st} WIP：${item.parsed.y} 組`
+                  label: (item) => `${st} WIP：${item.parsed.y} 件`
                 }
               }
             },
@@ -2004,127 +2183,6 @@
             }
           }
         });
-      });
-    }
-
-    function renderWipStepChart() {
-      const ctx = document.getElementById('wipTimelineChart').getContext('2d');
-      if (wipChartInstance) wipChartInstance.destroy();
-
-      const keys = Object.keys(computedBatchAnalytics);
-      let datasets = [];
-      let maxMakespan = 0;
-
-      if (currentWipBatchMode === 'ALL') {
-        datasets = keys.map((k, idx) => {
-          const b = computedBatchAnalytics[k];
-          maxMakespan = Math.max(maxMakespan, b.makespanSec);
-          const pal = STATION_PALETTE[(idx + 3) % STATION_PALETTE.length];
-          return {
-            label: `${b.flowKey} 合計站間緩衝 WIP (峰值 ${b.maxTotalBufWip} 組)`,
-            data: b.steps.map(s => ({ x: s.elapsedSec, y: s.totalWip })),
-            borderColor: pal.border,
-            backgroundColor: pal.bg,
-            borderWidth: 2.5,
-            stepped: 'after',
-            fill: true,
-            pointRadius: (ctx) => {
-              const val = ctx.raw?.y ?? 0;
-              return val === b.maxTotalBufWip && val > 0 ? 5.5 : 2.5;
-            },
-            pointBackgroundColor: (ctx) => {
-              const val = ctx.raw?.y ?? 0;
-              return val === b.maxTotalBufWip && val > 0 ? '#f43f5e' : pal.border;
-            }
-          };
-        });
-      } else {
-        const b = computedBatchAnalytics[currentWipBatchMode] || computedBatchAnalytics[keys[0]];
-        maxMakespan = b.makespanSec;
-        const bufKeys = Object.keys(b.bufAreas);
-        const listToPlot = bufKeys.length > 0 ? bufKeys : activeBuffers;
-
-        datasets = listToPlot.map((bufId, idx) => {
-          const pal = STATION_PALETTE[(idx + 3) % STATION_PALETTE.length];
-          return {
-            label: `${bufId} 緩衝區 (Buffer ${idx + 1}, 組)`,
-            data: b.steps.map(s => ({ x: s.elapsedSec, y: s.bufSnapshot[bufId] ?? 0, meta: s })),
-            borderColor: pal.border,
-            backgroundColor: pal.bg,
-            borderWidth: 2.2,
-            stepped: 'after',
-            fill: listToPlot.length <= 3,
-            pointRadius: 3,
-            pointBackgroundColor: pal.border
-          };
-        });
-      }
-
-      const innerBox = document.getElementById('wipChartInnerBox');
-      if (maxMakespan > 500) {
-        const targetWidth = Math.max(1100, Math.ceil(maxMakespan / 20) * 34);
-        innerBox.style.width = `${targetWidth}px`;
-      } else {
-        innerBox.style.width = '100%';
-      }
-
-      wipChartInstance = new Chart(ctx, {
-        type: 'line',
-        data: { datasets },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: false,
-          interaction: { mode: 'nearest', axis: 'x', intersect: false },
-          plugins: {
-            legend: { labels: { color: '#cbd5e1', font: { family: 'Inter, Noto Sans TC', size: 11 } } },
-            tooltip: {
-              backgroundColor: 'rgba(15, 23, 42, 0.96)',
-              titleColor: '#f8fafc',
-              bodyColor: '#e2e8f0',
-              borderColor: '#334155',
-              borderWidth: 1,
-              callbacks: {
-                title: (items) => `累計時間：${Number(items[0].parsed.x).toFixed(3)} 秒`,
-                afterBody: (items) => {
-                  const raw = items[0].raw;
-                  if (raw && raw.meta) {
-                    return [
-                      `事件時鐘：${raw.meta.clock}`,
-                      `觸發事件：${raw.meta.eventType} (${raw.meta.bufferId})`,
-                      `全線緩衝總 WIP：${raw.meta.totalWip} 組`,
-                      `區間持續：${raw.meta.dtSec}s`
-                    ];
-                  }
-                  return '';
-                }
-              }
-            }
-          },
-          scales: {
-            x: {
-              type: 'linear',
-              min: 0,
-              title: { display: true, text: '場次累計秒數 Elapsed Time (sec, 每格 20s)', color: '#94a3b8', font: { size: 11 } },
-              ticks: {
-                stepSize: 20,
-                autoSkip: false,
-                maxRotation: 45,
-                color: '#94a3b8',
-                font: { family: 'JetBrains Mono', size: 10 },
-                callback: (val) => `${val}s`
-              },
-              grid: { color: 'rgba(51, 65, 85, 0.35)' }
-            },
-            y: {
-              min: 0,
-              suggestedMax: 3,
-              title: { display: true, text: '緩衝區在庫組數 WIP (Units)', color: '#94a3b8', font: { size: 11 } },
-              ticks: { stepSize: 1, color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 } },
-              grid: { color: 'rgba(51, 65, 85, 0.35)' }
-            }
-          }
-        }
       });
     }
 
@@ -2301,8 +2359,8 @@
         { label: '終點產出組數 Output (組)', fn: b => `${b.outputUnits} 組`, g3: `${g22t3.outputCount} 組`, g4: `${g22t4.outputCount} 組` },
         { label: '系統週期時間 CT (Makespan/產出)', fn: b => `<span class="text-emerald-300 font-bold">${b.systemCt.toFixed(2)}s/組</span>`, g3: `${g22t3.systemCt.toFixed(2)}s/組`, g4: `${g22t4.systemCt.toFixed(2)}s/組` },
         { label: '平均產出率 λ = 1/CT (組/秒)', fn: b => `${b.lambda.toFixed(4)}`, g3: `${g22t3.lambda.toFixed(4)}`, g4: `${g22t4.lambda.toFixed(4)}` },
-        { label: '站間緩衝平均 WIP (L_buf)', fn: b => `<span class="text-cyan-300 font-bold">${b.avgTotalWip.toFixed(2)} 組</span>`, g3: `${g22t3.avgTotalWip.toFixed(3)} 組`, g4: `${g22t4.avgTotalWip.toFixed(3)} 組` },
-        { label: '全線最高同時緩衝 WIP (峰值)', fn: b => `<span class="text-rose-300 font-bold">${b.maxTotalBufWip} 組</span>`, g3: '-', g4: '-' },
+        { label: '平均站間 WIP (L_buf)', fn: b => `<span class="text-cyan-300 font-bold">${b.avgTotalWip.toFixed(2)} 件</span>`, g3: `${g22t3.avgTotalWip.toFixed(3)} 件`, g4: `${g22t4.avgTotalWip.toFixed(3)} 件` },
+        { label: '全線最高同時 WIP (峰值)', fn: b => `<span class="text-rose-300 font-bold">${b.maxTotalBufWip} 件</span>`, g3: '-', g4: '-' },
         { label: "Little's Law 推算停留 W = L/λ", fn: b => `${b.littlesW.toFixed(2)}s`, g3: `${(g22t3.avgTotalWip / g22t3.lambda).toFixed(2)}s`, g4: `${(g22t4.avgTotalWip / g22t4.lambda).toFixed(2)}s` },
         { label: `產線平衡率 (${activeStations.length}站平均)`, fn: () => `${groupBalance}%`, g3: `${g22t3.lineBalance.toFixed(1)}%`, g4: `${g22t4.lineBalance.toFixed(1)}%` }
       ];
@@ -2324,7 +2382,7 @@
         if (bestBatch) {
           document.getElementById('littlesLawConclusionBox').innerHTML = `
             <span class="font-bold text-cyan-300">Little's Law 診斷結論：</span>
-            ${activeGroup.group_id}（${activeStations.length}站配置）最佳場次 <span class="font-mono text-white font-bold">${bestBatch.flowKey}</span> 系統週期時間為 <span class="font-mono text-emerald-300 font-bold">${bestBatch.systemCt.toFixed(2)}s/組</span>（產出率 <span class="font-mono">λ = ${bestBatch.lambda.toFixed(4)} 組/s</span>），站間緩衝時間加權平均 WIP 為 <span class="font-mono text-cyan-300 font-bold">${bestBatch.avgTotalWip.toFixed(2)} 組</span>（峰值 ${bestBatch.maxTotalBufWip} 組），推算緩衝區平均停留時間 <span class="font-mono text-amber-300">W = L/λ = ${bestBatch.littlesW.toFixed(2)}s</span>。
+            ${activeGroup.group_id}（${activeStations.length}站配置）最佳場次 <span class="font-mono text-white font-bold">${bestBatch.flowKey}</span> 系統週期時間為 <span class="font-mono text-emerald-300 font-bold">${bestBatch.systemCt.toFixed(2)}s/組</span>（產出率 <span class="font-mono">λ = ${bestBatch.lambda.toFixed(4)} 組/s</span>），站間緩衝時間加權平均 WIP 為 <span class="font-mono text-cyan-300 font-bold">${bestBatch.avgTotalWip.toFixed(2)} 件</span>（全線最高同時 WIP ${bestBatch.maxTotalBufWip} 件），推算緩衝區平均停留時間 <span class="font-mono text-amber-300">W = L/λ = ${bestBatch.littlesW.toFixed(2)}s</span>。
           `;
         } else {
           document.getElementById('littlesLawConclusionBox').innerHTML = `<span class="text-slate-400">目前篩選場次尚無終點站 (${activeStations[activeStations.length - 1]}) 產出組數紀錄。</span>`;
@@ -2488,7 +2546,7 @@
             <span class="text-xs font-mono text-cyan-400">WIP=9999 (${anomalies.wip9999Count}筆)</span>
           </div>
           <p class="text-xs text-slate-300 leading-relaxed">
-            <strong>證據數據：</strong><span class="font-mono">ta1_events</span> 首站 <span class="font-mono">wip_before_start</span> 填入 <span class="font-mono text-rose-300">9999</span> 佔位碼共 <span class="font-mono text-white">${anomalies.wip9999Count}</span> 筆${anomalies.duplicateTimelineCount > 0 ? `；另偵測到 <span class="font-mono">ta5_wip_timeline</span> 存在 <span class="font-mono text-amber-300">${anomalies.duplicateTimelineCount}</span> 筆重複觸發紀錄，建議於資料庫層增加唯一鍵約束` : ''}。<br>
+            <strong>證據數據：</strong><span class="font-mono">ta1_events</span> 首站 <span class="font-mono">wip_before_start</span> 填入 <span class="font-mono text-rose-300">9999</span> 佔位碼共 <span class="font-mono text-white">${anomalies.wip9999Count}</span> 筆；看板已啟用「由歷史 Event 重建無限 Buffer 時間軸」，確保不同站數組別（3站或7站）皆精準對齊。<br>
             <strong class="text-cyan-300">改善對策：</strong>將起點站初始 WIP 規範為 <span class="font-mono">NULL</span> 避免統計污染，並確保資料庫寫入 Trigger 具冪等性（Idempotency）。
           </p>
         </div>
@@ -2603,7 +2661,7 @@
         if (!parsed.groups && Array.isArray(parsed.ta1_events)) {
           const gid = parsed.metadata?.group_id || parsed.ta1_events[0]?.group_id || 'GROUP';
           currentDb = {
-            relay_schema_version: parsed.metadata?.relay_schema_version || '3.1',
+            relay_schema_version: parsed.metadata?.relay_schema_version || '3.3',
             groups: {
               [gid]: {
                 group_id: gid,
